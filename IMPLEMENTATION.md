@@ -4,7 +4,7 @@ Read this alongside the [architecture and feature acceptance criteria](BLUEPRINT
 
 ## 0. Establish the product and the working rules
 
-- Render **Appamāda** using the precomposed ā in display names, navigation, installed labels, web manifest, store metadata and screenshots. Use lowercase ASCII appamada for new machine identifiers where available. Keep current repository slugs as engineering addresses. Confirm production bundle IDs and package names with the owner before locking them.
+- Render **Appamāda** using the precomposed ā in display names, navigation, installed labels, web manifest, store metadata and screenshots. Use lowercase ASCII appamada for new machine identifiers where available. Confirm production bundle IDs and package names with the owner before locking them.
 - Credit **Dhamma Download** in About and on applicable collection or item details. Use “Source: Dhamma Download” with the item’s source page and provide the site homepage in About. Translate the surrounding label for Burmese and retain the source name. Use source branding only in attribution and original editorial material. Verify web metadata, native launcher labels, accessibility labels and store drafts.
 - Ship Burmese and English interface strings. Use reviewed translations and independently filter content language. Device storage owns downloads, bookmarks and resume state. Keep guest access for all library functions.
 - Treat full public source coverage as the planning assumption. Include site navigation and content links, even where the right experience is an external link. Preserve the owner-approved original media URLs and audit them. Keep renditions and delivery hosts replaceable through catalog data.

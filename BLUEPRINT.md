@@ -8,9 +8,9 @@ The first release gives readers and listeners three ways into the same Burmese a
 
 | Proposed repo | Owns | Platform plan |
 | --- | --- | --- |
-| dhamma-download-web | Browser app, Firebase configuration, catalog publishing and versioned contract fixtures | [Web blueprint](README.md) |
-| dhamma-download-ios | Native iPhone and iPad app, tests and App Store delivery | [iOS blueprint](https://github.com/socheek-del/dhamma-download-ios#readme) |
-| dhamma-download-android | Native phone, tablet and foldable app, tests and Google Play delivery | [Android blueprint](https://github.com/socheek-del/dhamma-download-android#readme) |
+| appamada-web | Browser app, Firebase configuration, catalog publishing and versioned contract fixtures | [Web blueprint](README.md) |
+| appamada-ios | Native iPhone and iPad app, tests and App Store delivery | [iOS blueprint](https://github.com/socheek-del/appamada-ios#readme) |
+| appamada-android | Native phone, tablet and foldable app, tests and Google Play delivery | [Android blueprint](https://github.com/socheek-del/appamada-android#readme) |
 
 Each client pins a compatible contract version and runs the same published sample records through its own decoder. App releases can ship independently. Firebase Hosting serves the new web app and small catalog files. The existing URLs serve the books and recordings on all three platforms. The initial web deployment can use a Firebase hostname while the owner selects the production domain.
 
