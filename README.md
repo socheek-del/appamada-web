@@ -1,6 +1,6 @@
 # Appamāda Web · dhamma-download-web
 
-Build a responsive TypeScript and React progressive web app with static assets deployable to Firebase Hosting from GitHub. This repository also owns the [shared catalog contract and acceptance criteria](BLUEPRINT.md). Keep the catalog publisher, Firebase configuration and UI in distinct directories with independent CI jobs.
+Build a responsive TypeScript and React progressive web app with static assets deployable to Firebase Hosting from GitHub. This repository also owns the [shared catalog contract and acceptance criteria](BLUEPRINT.md). Keep the catalog publisher, Firebase configuration and UI in distinct directories with independent CI jobs. See the [backend backlog](BACKEND-TODO.md) for task dependencies and acceptance checks.
 
 ## Screens and navigation
 

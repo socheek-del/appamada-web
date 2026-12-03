@@ -29,6 +29,8 @@ Read this alongside the [architecture and feature acceptance criteria](BLUEPRINT
 
 ## 3. Build catalog publishing and environments · Web
 
+Track implementation against the [backend backlog](BACKEND-TODO.md), starting with the source inventory and fixture contract.
+
 1. Create local fixture mode, a staging Firebase environment, and production configuration. CI can validate everything with fixtures while project ownership or billing is pending. Establish Firestore metadata collections, indexes needed for publisher jobs, and access rules limiting writes and unpublished data to trusted publisher/admin identities. Public clients read published files.
 2. Implement import as an explicit dry run followed by a reviewed apply. Add throttling, restart checkpoints, redirect and host validation, source encoding handling, link normalization, duplicate review and projected diffs. Preserve curated edits across imports. Protect catalog endpoints from user-controlled network fetches and render source fields as text.
 3. Generate public immutable catalog shards and search indexes from the approved snapshot. Index Unicode-normalized titles, teachers and alias forms. Have a Burmese reviewer evaluate exact, partial, alternate-spelling and mixed-script queries. Measure cold load, memory and update cost on a low-memory client before selecting shard sizes.
