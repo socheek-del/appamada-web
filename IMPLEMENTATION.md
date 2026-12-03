@@ -11,6 +11,13 @@ Read this alongside the [architecture and feature acceptance criteria](BLUEPRINT
 - For each step, save its evidence in the responsible repo or PR. Record completed acceptance tests, unresolved inputs, and the next runnable step. If a dependency is missing, use checked-in synthetic fixtures for development and continue independent work. Credentials, unavailable media, and human device checks remain explicit pending release evidence. Keep fixtures out of production data. Keep secrets and signing materials out of all three public repositories.
 - Work in reviewable slices. Each slice ends with automated tests for the changed contract or user journey, or a recorded manual check where automation cannot validate the experience. Use standard GitHub-hosted runners. Native agents build and test via CI. Beta testers use distributed builds.
 
+## Design research · Web, iOS and Android
+
+- Use the **Mobbin MCP** to research user-facing design decisions before finalizing a screen or flow. Start with the Mobbin best-practices skill and follow the search or redesign skill that applies. Research one concrete decision at a time, such as browsing by teacher, PDF bookmark navigation, background playback controls, download recovery or list/detail on an expanded screen.
+- In the design issue or PR, record the question, platform, relevant Mobbin links, the observed patterns and the Appamāda decision. Where evidence is thin, record the search and the remaining uncertainty. Adapt patterns to the platform guidance, Burmese and English content, screen-reader behavior and supported window sizes. Use Appamāda’s own visual design.
+- Share findings across workstreams so agents can reuse the research. Review cross-platform differences against the shared user journey and platform conventions.
+- If Mobbin is unavailable, log the reason and the design decision awaiting research in the pending integration list. Continue implementation with fixtures, platform primitives and reversible provisional layouts. Revisit the decision when access returns and attach the Mobbin evidence before design sign-off.
+
 ## 1. Inventory the full source · Web leads
 
 1. Begin at the public home page. Inventory each menu, second-level index, teacher and series page, news and reference section, language variant and externally hosted experience. Record source URL, parent, original title, language, discovery route, canonical target, link type and status. Preserve ordering. Ask for an owner export if available and reconcile it with the published navigation.

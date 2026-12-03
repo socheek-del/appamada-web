@@ -23,6 +23,8 @@ Pull requests run lint, type checks, unit and contract tests, accessibility chec
 
 ## Implementation order
 
+Use the Mobbin MCP for screen and flow design decisions and cite the references in the design issue or PR. [Shared design research workflow](IMPLEMENTATION.md#design-research--web-ios-and-android)
+
 Start in parallel and track pending integrations using the [handoff protocol](COORDINATION.md).
 
 1. Follow the [shared runbook](IMPLEMENTATION.md) sections 0–3 first. Publish the source inventory, contract fixtures, and staging snapshots. Use a local static fixture origin for deterministic browser tests.
