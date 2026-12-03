@@ -23,6 +23,8 @@ Pull requests run lint, type checks, unit and contract tests, accessibility chec
 
 ## Implementation order
 
+Start in parallel and track pending integrations using the [handoff protocol](COORDINATION.md).
+
 1. Follow the [shared runbook](IMPLEMENTATION.md) sections 0–3 first. Publish the source inventory, contract fixtures, and staging snapshots. Use a local static fixture origin for deterministic browser tests.
 2. Implement the versioned shell, locale routes and direct deep-link reloads before adding app installation. Persist the browser library independently of the catalog cache so an app update preserves user data.
 3. Add PDF.js with a pinned worker and accessible text layer, then audio and video. Exercise ranged seeks on direct remote URLs and offline same-origin responses.

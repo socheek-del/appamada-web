@@ -2,7 +2,7 @@
 
 The web repository owns the backend. Backend agents can work independently of the React app. Cloud Firestore holds curated catalog records and source mappings. Firebase Hosting serves versioned catalog and search files to all three clients. Media requests go directly to the owner-approved URLs. Downloads, bookmarks and progress use device storage.
 
-Use the [shared runbook](IMPLEMENTATION.md) for product requirements, catalog coverage and client acceptance. Check off a task in the PR that supplies its acceptance evidence. Start BE-01 and BE-02 in parallel. Keep fixture-based work moving until project or publisher access is available.
+Use the [shared runbook](IMPLEMENTATION.md) for product requirements, catalog coverage and client acceptance. Check off a task in the PR that supplies its acceptance evidence. Start BE-01 and BE-02 in parallel. Use the [handoff protocol](COORDINATION.md) for upstream and downstream dependencies. Keep fixture-based work moving until project or publisher access is available.
 
 ## BE-01 · Build the source inventory
 

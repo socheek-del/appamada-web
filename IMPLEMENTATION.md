@@ -1,6 +1,6 @@
 # Appamāda implementation runbook
 
-Read this alongside the [architecture and feature acceptance criteria](BLUEPRINT.md). This is the shared execution plan for all three repositories. The platform README in each repo gives its delivery sequence.
+Read this alongside the [architecture and feature acceptance criteria](BLUEPRINT.md). This is the shared execution plan for all three repositories. Follow the [parallel work and handoff protocol](COORDINATION.md) from the start. The platform README in each repo gives its delivery sequence.
 
 ## 0. Establish the product and the working rules
 
@@ -37,7 +37,9 @@ Track implementation against the [backend backlog](BACKEND-TODO.md), starting wi
 4. Publish a staging release first. Verify checksums, completeness, language/format counts and compatibility with the previous app version. Publish immutable files before the manifest points at them. Retain the previous release and rehearse restoring it. Cache versioned objects long-term and revalidate the current manifest.
 5. Keep app deploy and catalog publish separately triggerable. Verify current and previous catalog files survive both workflows. Review quota and expected traffic using measured manifest and shard sizes before production.
 
-## 4. Build the same vertical slice on three clients · Parallel after fixture contract
+## 4. Build the same vertical slice on three clients · Start in parallel
+
+Start the shell, local storage, reader, playback and download slices immediately. Use provisional fixtures until the shared contract lands, then pin and verify it before claiming compatibility.
 
 1. Create the app shell and localization infrastructure. Implement Browse, Search, item detail and Library and preserve selection on back navigation or resize. Include loading, empty, offline and error states in both languages. Respect system text size, contrast, reduced motion and screen-reader focus.
 2. Decode a seeded catalog and show the attribution link. Open one text PDF, one audio track and one video from the same fixtures. Confirm the reader can search available text, jump to pages, zoom, place multiple bookmarks and resume independently of bookmarks. Treat a scan as a page image and communicate text availability.
