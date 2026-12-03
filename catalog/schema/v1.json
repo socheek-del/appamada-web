@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://appamada.beanroti.com/catalog/schema/v1.json",
+  "title": "Appamāda catalog release v1",
+  "type": "object",
+  "required": ["schemaVersion", "releaseId", "sections", "teachers", "collections", "items", "assets"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "releaseId": { "type": "string", "minLength": 1 },
+    "sections": { "type": "array", "items": { "$ref": "#/$defs/section" } },
+    "teachers": { "type": "array", "items": { "$ref": "#/$defs/teacher" } },
+    "collections": { "type": "array", "items": { "$ref": "#/$defs/collection" } },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/item" } },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/asset" } }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "url": { "type": "string", "format": "uri", "pattern": "^https://" },
+    "section": {
+      "type": "object", "required": ["id", "title", "type", "language", "href", "sortKey"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["catalog", "external"] }, "language": { "enum": ["en", "my", "both"] },
+        "href": { "$ref": "#/$defs/url" }, "sortKey": { "type": "integer" }
+      }, "additionalProperties": false
+    },
+    "teacher": {
+      "type": "object", "required": ["id", "name", "alternateNames", "sourceUrl", "itemIds"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "name": { "type": "string", "minLength": 1 },
+        "alternateNames": { "type": "array", "items": { "type": "string" } }, "sourceUrl": { "$ref": "#/$defs/url" },
+        "itemIds": { "type": "array", "items": { "$ref": "#/$defs/id" } }
+      }, "additionalProperties": false
+    },
+    "collection": {
+      "type": "object", "required": ["id", "title", "teacherIds", "itemIds", "sourceUrl", "language", "format"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1 },
+        "teacherIds": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "itemIds": { "type": "array", "items": { "$ref": "#/$defs/id" } },
+        "sourceUrl": { "$ref": "#/$defs/url" }, "language": { "enum": ["en", "my"] }, "format": { "enum": ["book", "talk", "video", "course", "link"] }
+      }, "additionalProperties": false
+    },
+    "item": {
+      "type": "object", "required": ["id", "title", "teacherIds", "language", "format", "topics", "sourcePage", "assetIds", "cover"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "title": { "type": "string", "minLength": 1 }, "originalTitle": { "type": "string" }, "subtitle": { "type": "string" },
+        "teacherIds": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "collectionId": { "$ref": "#/$defs/id" },
+        "language": { "enum": ["en", "my", "pli"] }, "format": { "enum": ["book", "talk", "video", "course", "link"] },
+        "topics": { "type": "array", "items": { "type": "string" } }, "sourcePage": { "$ref": "#/$defs/url" },
+        "assetIds": { "type": "array", "items": { "$ref": "#/$defs/id" } }, "publishedLabel": { "type": "string" }, "cover": { "enum": ["leaf", "linework", "sand", "night"] }, "featured": { "type": "boolean" }
+      }, "additionalProperties": false
+    },
+    "asset": {
+      "type": "object", "required": ["id", "itemId", "kind", "originalUrl", "activeUrl", "revision", "sourcePage", "capabilities"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" }, "itemId": { "$ref": "#/$defs/id" }, "kind": { "enum": ["pdf", "audio", "video"] },
+        "originalUrl": { "$ref": "#/$defs/url" }, "activeUrl": { "$ref": "#/$defs/url" }, "revision": { "type": "string", "minLength": 1 }, "sourcePage": { "$ref": "#/$defs/url" },
+        "capabilities": {
+          "type": "object", "required": ["playback", "readableBytes", "resumable"],
+          "properties": { "playback": { "enum": ["unverified", "verified", "source-only"] }, "readableBytes": { "enum": ["unverified", "verified", "blocked"] }, "resumable": { "enum": ["unverified", "verified", "unsupported"] } },
+          "additionalProperties": false
+        },
+        "pageCount": { "type": "integer", "minimum": 1 }, "durationMs": { "type": "integer", "minimum": 0 }, "sizeBytes": { "type": "integer", "minimum": 0 }, "mediaType": { "type": "string" }
+      }, "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
