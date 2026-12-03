@@ -1,4 +1,4 @@
-# Web · dhamma-download-web
+# Appamāda Web · dhamma-download-web
 
 Build a responsive TypeScript and React progressive web app with static assets deployable to Firebase Hosting from GitHub. This repository also owns the [shared catalog contract and acceptance criteria](BLUEPRINT.md). Keep the catalog publisher, Firebase configuration and UI in distinct directories with independent CI jobs.
 
@@ -20,3 +20,11 @@ Before accepting a source, test from the deployed web origin. An audio or video 
 ## Build and delivery
 
 Pull requests run lint, type checks, unit and contract tests, accessibility checks and browser journeys on Linux. Use an isolated Firebase preview channel for trusted previews. Test refreshing a deep link and cold-starting the installed app offline. Test interrupted large downloads, storage eviction, keyboard-only operation, and Burmese labels at 200% zoom. Protected main deploys the verified static build to Firebase Hosting. Retain the previous hosting release and test app-shell compatibility with the prior catalog. Catalog publication is a separate reviewed workflow. [Firebase Hosting GitHub integration](https://firebase.google.com/docs/hosting/github-integration)
+
+## Implementation order
+
+1. Follow the [shared runbook](IMPLEMENTATION.md) sections 0–3 first. Publish the source inventory, contract fixtures, and staging snapshots. Use a local static fixture origin for deterministic browser tests.
+2. Implement the versioned shell, locale routes and direct deep-link reloads before adding app installation. Persist the browser library independently of the catalog cache so an app update preserves user data.
+3. Add PDF.js with a pinned worker and accessible text layer, then audio and video. Exercise ranged seeks on direct remote URLs and offline same-origin responses.
+4. Build a streaming download writer with feature-detected storage. Test cross-origin reads from the deployed origin, browser eviction and page close. Expose stream-only or unavailable status precisely when the original host blocks in-app saves. Track this in source coverage.
+5. Exercise Safari, Chromium and Firefox, including narrow mobile widths and keyboard-only routes. Verify production and preview deployments use their own Firebase environment. Record a rollback rehearsal before promotion.

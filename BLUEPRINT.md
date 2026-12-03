@@ -1,4 +1,6 @@
-# Dhamma Download · product and architecture blueprint
+# Appamāda · product and architecture blueprint
+
+[Step-by-step implementation runbook](IMPLEMENTATION.md)
 
 The first release gives readers and listeners three ways into the same Burmese and English Dhamma library. Someone can find a teacher, open a book or talk, save it for a journey, then reopen it in airplane mode at the page or time they left. Both interface languages ship on all platforms. Bookmarks, downloads and progress belong to the current device or browser profile. Browsing requires no account.
 
@@ -25,7 +27,7 @@ On first use, follow the supported system language, with English as the proposed
 
 ## Source catalog and Firebase
 
-The original indexes distinguish language and format. The homepage also lists Abhidhamma and links to courses and live broadcasts. For launch, index downloadable books and recorded talks, including multipart collections. Treat courses and live broadcasts as a subsequent scope decision. The website describes tens of thousands of recordings, so the import should work from an owner-supplied index if available, otherwise from incremental, rate-limited reads of approved catalog pages. [Original catalog](https://www.dhammadownload.com/) · [Books](https://www.dhammadownload.com/eBook-English.htm) · [Audio](https://www.dhammadownload.com/AudioInEnglish.htm) · [Video](https://www.dhammadownload.com/VideoInEnglish.htm)
+The original indexes distinguish language and format. The homepage also lists Abhidhamma and links to courses and live broadcasts. Plan catalog coverage across every public section of the original site, including books, recorded talks, multipart collections, Abhidhamma, news, useful links, courses and live broadcasts. Preserve navigable source links for experiences hosted by the original site. Record every coverage exception. The website describes tens of thousands of recordings, so the import should work from an owner-supplied index if available, otherwise from incremental, rate-limited reads of approved catalog pages. [Original catalog](https://www.dhammadownload.com/) · [Books](https://www.dhammadownload.com/eBook-English.htm) · [Audio](https://www.dhammadownload.com/AudioInEnglish.htm) · [Video](https://www.dhammadownload.com/VideoInEnglish.htm)
 
 | Record | Fields and behavior |
 | --- | --- |
