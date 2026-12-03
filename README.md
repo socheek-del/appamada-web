@@ -26,7 +26,7 @@ npm run dev
 
 Pushing to `main` runs [the GitHub Pages workflow](.github/workflows/deploy.yml). It builds the site and publishes `dist/` with the custom domain `appamada.beanroti.com`.
 
-The repository's Pages source must be set to **GitHub Actions**. The `public/CNAME` file is copied into the published artifact; the repository's Pages custom-domain setting and DNS record are separate configuration. For this subdomain, configure a DNS `CNAME` from `appamada.beanroti.com` to `socheek-del.github.io`, then enable HTTPS in Pages after DNS resolves. See GitHub's [custom domain setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) and [HTTPS guidance](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
+The repository's Pages source is configured as **GitHub Actions**. The `public/CNAME` file is copied into the published artifact; the repository's Pages custom-domain setting and DNS record are separate configuration. For this subdomain, configure a DNS `CNAME` from `appamada.beanroti.com` to `socheek-del.github.io`, then enable HTTPS in Pages after DNS resolves. See GitHub's [custom domain setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) and [HTTPS guidance](https://docs.github.com/en/pages/getting-started-with-github-pages/securing-your-github-pages-site-with-https).
 
 ## Project notes
 
