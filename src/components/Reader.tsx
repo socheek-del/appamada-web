@@ -182,6 +182,7 @@ export function Reader({ id, item: known, onClose, onSettings }: ReaderProps) {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.key === "ArrowRight" || event.key === "PageDown") goTo(page + 1);
       if (event.key === "ArrowLeft" || event.key === "PageUp") goTo(page - 1);
