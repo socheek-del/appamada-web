@@ -64,5 +64,55 @@
       "Restart offline to verify persistence, then select System and check that device language changes take effect."
     ],
     "passes": false
+  },
+  {
+    "id": "search",
+    "description": "Find books by Burmese or English title and author",
+    "category": "functional",
+    "steps": [
+      "Search for a partial Burmese title and an English author whose books fall beyond the first catalog page. Check matching results in either interface language.",
+      "Try a documented spelling variant, a query with no matches and clearing the query. Verify original titles and known book languages appear in results."
+    ],
+    "passes": false
+  },
+  {
+    "id": "resume",
+    "description": "Continue reading the last book from Books",
+    "category": "functional",
+    "steps": [
+      "On first launch show Search and the book list. Open part two of a book and advance several pages.",
+      "Restart offline with the PDF cached. Tap Continue reading and verify the exact part and page. If the file was evicted, retain progress and explain how to reopen it online."
+    ],
+    "passes": false
+  },
+  {
+    "id": "cache-controls",
+    "description": "See offline availability and manage cached PDFs",
+    "category": "functional",
+    "steps": [
+      "Interrupt a cache fill. Confirm Available offline appears only after a complete, verified copy exists and disappears after eviction.",
+      "Inspect cache usage in Settings, clear the PDF cache and verify the reported usage and badges update. Check that reading progress and previously exported files survive."
+    ],
+    "passes": false
+  },
+  {
+    "id": "page-navigation",
+    "description": "Jump to a PDF page or contents entry",
+    "category": "functional",
+    "steps": [
+      "Enter a valid page number in a long scan with no outline. Try an out-of-range page and verify the current page is retained.",
+      "Open a PDF with an embedded outline and follow an entry to its destination. Verify the page indicator updates."
+    ],
+    "passes": false
+  },
+  {
+    "id": "report",
+    "description": "Report a problem with a book or PDF",
+    "category": "functional",
+    "steps": [
+      "From a book with a broken PDF, choose Report a problem without opening the file. Report a wrong volume or missing pages from the reader as well.",
+      "Verify the received report identifies the book, asset, revision and issue. Simulate a failed submission and verify the form offers retry without showing success."
+    ],
+    "passes": false
   }
 ]

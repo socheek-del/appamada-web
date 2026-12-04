@@ -4,7 +4,7 @@ A reader opens Appamāda, finds a Burmese or English book in a list, and chooses
 
 ## Ownership and data flow
 
-The web repository owns the scheduled indexer, database migrations, HTTP service, API fixtures and browser client. Each native repository owns its own reader, cache and export implementation. Proposed first deployment uses a scheduled worker and a read-only API backed by managed PostgreSQL. The existing static web host can serve the browser bundle with a configured API origin. Hosting and database provisioning are implementation work.
+The web repository owns the scheduled indexer, database migrations, HTTP service, API fixtures and browser client. Each native repository owns its own reader, cache and export implementation. Proposed first deployment uses a scheduled worker and a catalog API backed by managed PostgreSQL. The existing static web host can serve the browser bundle with a configured API origin. Hosting and database provisioning are implementation work.
 
 ## Index all discoverable books
 
@@ -25,9 +25,10 @@ Use canonical URL aliases and verified byte digests to reconcile repeated links.
 
 | Request | Behavior |
 | --- | --- |
-| GET /v1/books?limit=50&cursor=… | Returns books in stable title/ID order and an opaque nextCursor (null at end). Bind the cursor to a catalog snapshot for consistent paging. |
+| GET /v1/books?limit=50&cursor=… | Returns books in stable title/ID order and an opaque nextCursor (null at end). An optional q matches partial titles, authors and recorded spelling variants across the catalog. Bind the cursor to the query and catalog snapshot for consistent paging. |
 | GET /v1/books/{id} | Returns book metadata, source-page attribution and ordered PDF assets. Return 404 for an unknown ID and 410 for a withdrawn book. |
 | GET /v1/assets/{id}/revisions/{rev}/pdf | Streams the indexed PDF inline with application/pdf, ETag and valid byte-range responses. Download uses the same revision and a safe suggested filename. |
+| POST /v1/book-reports | Accept book ID, asset ID, revision and issue category (broken file, wrong volume or missing pages). Persist the report for maintainer review and return 201 on receipt. |
 
 Example item in a list response (illustrative data):
 
@@ -36,6 +37,12 @@ Example item in a list response (illustrative data):
 ```
 
 Clients resolve pdfPath against the API origin. The service looks up the indexed URL by asset ID and validates redirects against approved hosts. Stream from origin on demand, with optional bounded server caching. Never serve changed bytes under an old revision. Return a revision-unavailable error and refresh metadata when the origin changes. Configure browser CORS for the app origin, Range and exposed response headers. Test malformed cursors (400), invalid ranges (416), unavailable upstream files (502/503) and retry. The database remains available for browsing during a source outage.
+
+## Finding and returning to books
+
+Order the home screen as Search, Continue reading when a book has been opened, then Books. Search the full catalog by Burmese or English title and author. Display source spellings and the known book language. Persist the last-read asset, revision and page locally so a cached volume reopens in one tap offline.
+
+Offer direct page entry for every PDF and a contents menu when an embedded outline exists. Show Available offline only for verified local files. Settings shows PDF cache size and lets readers clear the cache while retaining reading positions and exported copies. Make Report a problem reachable from each book and the reader, including when a file fails to open. Confirm receipt after the service accepts a report.
 
 ## Theme and interface language
 
