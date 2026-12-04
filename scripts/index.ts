@@ -1,7 +1,7 @@
 import { Firestore } from "@google-cloud/firestore";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { Fetcher } from "../server/fetcher";
+import { Fetcher, type Outcome, type Validators } from "../server/fetcher";
 import { runIndex } from "../server/indexer";
 import { FirestoreStore } from "../server/firestore-store";
 import { DHAMMA_SOURCE } from "../server/sources";
@@ -13,12 +13,35 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
   process.exit(1);
 }
 
+class LoggingFetcher extends Fetcher {
+  private readonly started = Date.now();
+  private requests = 0;
+
+  override page(url: URL): Promise<Outcome> {
+    return this.logged("page", url, () => super.page(url));
+  }
+
+  override asset(url: URL, validators: Validators | null): Promise<Outcome> {
+    return this.logged("asset", url, () => super.asset(url, validators));
+  }
+
+  private async logged(kind: string, url: URL, run: () => Promise<Outcome>): Promise<Outcome> {
+    const began = Date.now();
+    const outcome = await run();
+    this.requests++;
+    const elapsed = ((Date.now() - this.started) / 1000).toFixed(0);
+    const detail = outcome.kind === "pdf" ? ` ${outcome.byteLength}B` : outcome.kind === "failed" ? ` ${outcome.reason}` : "";
+    console.log(`[${elapsed}s #${this.requests}] ${kind} ${outcome.kind} ${Date.now() - began}ms ${url.href}${detail}`);
+    return outcome;
+  }
+}
+
 const db = new Firestore({ projectId: "appamada-local" });
 try {
   const result = await runIndex({
     store: new FirestoreStore(db),
     source: DHAMMA_SOURCE,
-    fetcher: new Fetcher({ source: DHAMMA_SOURCE }),
+    fetcher: new LoggingFetcher({ source: DHAMMA_SOURCE }),
     reportDir: join(root, "data", "reports"),
   });
   const { books, pagesVisited, pagesFailed, uniquePdfUrls, validatedPdfs, issues } = result.report;
