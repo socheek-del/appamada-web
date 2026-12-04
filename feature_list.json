@@ -12,7 +12,7 @@
   {
     "id": "catalog",
     "description": "Load both API pages, including a Myanmar title and absent author; recover from server failure.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "reader",
