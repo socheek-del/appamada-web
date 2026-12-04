@@ -1,0 +1,64 @@
+name: Update Cloudflare catalog
+
+on:
+  schedule:
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-catalog-indexer
+  cancel-in-progress: false
+
+jobs:
+  index-and-sync:
+    if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.5"
+          enable-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check Cloudflare configuration
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Set the CLOUDFLARE_API_TOKEN repository secret.'; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'Set the CLOUDFLARE_ACCOUNT_ID repository variable.'; exit 1; }
+          test -n "$CLOUDFLARE_D1_DATABASE_ID" || { echo 'Set the CLOUDFLARE_D1_DATABASE_ID repository variable.'; exit 1; }
+      - run: uv sync --locked --group dev --python 3.13
+        working-directory: cloudflare
+      - name: Configure D1 binding
+        run: python3 scripts/set-cloudflare-d1-id.py "$CLOUDFLARE_D1_DATABASE_ID"
+      - name: Export current D1 state
+        run: uv run pywrangler d1 export appamada-catalog --remote --output /tmp/appamada-d1-before.sql --config wrangler.jsonc
+        working-directory: cloudflare
+      - name: Restore crawl database
+        run: |
+          python3 scripts/load-cloudflare-d1-export.py --sql /tmp/appamada-d1-before.sql --database data/catalog-before.sqlite3
+          cp data/catalog-before.sqlite3 data/catalog.sqlite3
+      - name: Run resumable catalog crawl
+        run: python3 -m catalog.scheduler --db data/catalog.sqlite3 --run-once --workers 4 --delay 0.4
+      - name: Generate the D1 delta
+        run: python3 scripts/sync-catalog-d1.py --source data/catalog.sqlite3 --baseline data/catalog-before.sqlite3 --output /tmp/appamada-d1-delta.sql
+      - name: Apply the D1 delta
+        run: |
+          if [ "$(wc -l < /tmp/appamada-d1-delta.sql)" -gt 1 ]; then
+            uv run pywrangler d1 execute appamada-catalog --remote --file /tmp/appamada-d1-delta.sql --config wrangler.jsonc
+          else
+            echo 'Catalog is already current.'
+          fi
+        working-directory: cloudflare

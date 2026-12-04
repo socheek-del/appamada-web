@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Deploy to Cloudflare
 
 on:
   push:
@@ -7,47 +7,57 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: cloudflare-deploy
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    if: ${{ vars.APPAMADA_API_ORIGIN != '' }}
+  deploy:
+    if: ${{ vars.CLOUDFLARE_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
     env:
-      VITE_APPAMADA_API_ORIGIN: ${{ vars.APPAMADA_API_ORIGIN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.5"
+          enable-cache: true
+      - name: Check Cloudflare configuration
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo 'Set the CLOUDFLARE_API_TOKEN repository secret.'; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo 'Set the CLOUDFLARE_ACCOUNT_ID repository variable.'; exit 1; }
+          test -n "$CLOUDFLARE_D1_DATABASE_ID" || { echo 'Set the CLOUDFLARE_D1_DATABASE_ID repository variable.'; exit 1; }
       - run: npm ci
       - run: npm test
-      - name: Check API origin
-        run: test -n "$VITE_APPAMADA_API_ORIGIN" || { echo 'Set the APPAMADA_API_ORIGIN repository variable before deploying.'; exit 1; }
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-      - name: Verify deployed site and catalog API
+      - run: uv sync --locked --group dev --python 3.13
+        working-directory: cloudflare
+      - name: Configure D1 binding
+        run: python3 scripts/set-cloudflare-d1-id.py "$CLOUDFLARE_D1_DATABASE_ID"
+      - name: Apply D1 schema migrations
+        run: uv run pywrangler d1 migrations apply appamada-catalog --remote --config wrangler.jsonc
+        working-directory: cloudflare
+      - name: Deploy app and API
+        run: |
+          if uv run pywrangler deploy --config wrangler.jsonc > /tmp/appamada-cloudflare-deploy.log 2>&1; then
+            tail -n 25 /tmp/appamada-cloudflare-deploy.log
+          else
+            tail -n 100 /tmp/appamada-cloudflare-deploy.log
+            exit 1
+          fi
+        working-directory: cloudflare
+      - name: Verify published app and catalog API
+        if: ${{ vars.APPAMADA_CLOUDFLARE_URL != '' }}
         env:
-          SITE_URL: ${{ steps.deployment.outputs.page_url }}
-          API_ORIGIN: ${{ vars.APPAMADA_API_ORIGIN }}
+          SITE_URL: ${{ vars.APPAMADA_CLOUDFLARE_URL }}
         run: |
           python - <<'PY'
           import json
@@ -55,14 +65,14 @@ jobs:
           import urllib.parse
           import urllib.request
 
-          with urllib.request.urlopen(os.environ["SITE_URL"], timeout=30) as response:
-              page = response.read().decode("utf-8", errors="replace")
-              assert response.status == 200 and "Appamāda" in page, "Published site did not load Appamāda"
-          api = os.environ["API_ORIGIN"].rstrip("/") + "/"
-          with urllib.request.urlopen(urllib.parse.urljoin(api, "healthz"), timeout=30) as response:
-              assert json.load(response).get("status") == "ok", "Catalog API health check failed"
-          with urllib.request.urlopen(urllib.parse.urljoin(api, "v1/books?limit=1"), timeout=30) as response:
+          site = os.environ['SITE_URL'].rstrip('/') + '/'
+          with urllib.request.urlopen(site, timeout=30) as response:
+              page = response.read().decode('utf-8', errors='replace')
+              assert response.status == 200 and 'Appamāda' in page, 'Published site did not load Appamāda'
+          with urllib.request.urlopen(urllib.parse.urljoin(site, 'healthz'), timeout=30) as response:
+              assert json.load(response).get('status') == 'ok', 'Catalog API health check failed'
+          with urllib.request.urlopen(urllib.parse.urljoin(site, 'v1/books?limit=1'), timeout=30) as response:
               listing = json.load(response)
-              assert response.status == 200 and listing.get("items"), "Catalog API returned no books"
-          print("Published site and catalog API passed smoke checks.")
+              assert response.status == 200 and listing.get('items'), 'Catalog API returned no books'
+          print('Published Cloudflare site and catalog API passed smoke checks.')
           PY

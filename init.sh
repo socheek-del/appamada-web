@@ -27,3 +27,13 @@ PYTHON
 python3 -m unittest discover -s tests -v
 npm test
 npm run build
+uv sync --directory cloudflare --locked --group dev --python 3.13
+(
+    cd cloudflare
+    if uv run pywrangler deploy --dry-run --config wrangler.jsonc > /tmp/appamada-cloudflare-dry-run.log 2>&1; then
+        tail -n 8 /tmp/appamada-cloudflare-dry-run.log
+    else
+        cat /tmp/appamada-cloudflare-dry-run.log
+        exit 1
+    fi
+)
