@@ -1,0 +1,42 @@
+[
+  {
+    "id": "index",
+    "description": "Reconcile all discovered PDF links and verify an idempotent rescan and interrupted scan.",
+    "passes": false
+  },
+  {
+    "id": "api",
+    "description": "Verify database-backed pagination and revision-specific PDF delivery.",
+    "passes": false
+  },
+  {
+    "id": "catalog",
+    "description": "Load both API pages, including a Myanmar title and absent author; recover from server failure.",
+    "passes": false
+  },
+  {
+    "id": "reader",
+    "description": "Open scanned and text PDFs in-app, page and zoom on supported devices.",
+    "passes": false
+  },
+  {
+    "id": "cache",
+    "description": "Reopen a viewed book offline after relaunch; interrupt a transfer and retry.",
+    "passes": false
+  },
+  {
+    "id": "download",
+    "description": "Cancel then complete a user-directed export; open the exported PDF after clearing private storage.",
+    "passes": false
+  },
+  {
+    "id": "theme",
+    "description": "Offer System (default), Light and Dark. Use warm neutrals, high-contrast text and one accent for actions. Follow live system changes in System mode. Apply appearance to app surfaces and reader controls while preserving original PDF colors. Verify switching offline and persistence after relaunch.",
+    "passes": false
+  },
+  {
+    "id": "language",
+    "description": "Offer English and မြန်မာ under their own names. Initially follow the device language, falling back to English. Switch app-owned labels, errors, export feedback and accessibility text immediately while retaining source titles, PDF content and reading position. Verify switching offline and persistence after relaunch.",
+    "passes": false
+  }
+]

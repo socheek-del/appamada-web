@@ -1,63 +1,27 @@
-# Appamāda · product and architecture blueprint
+# Appamāda book catalog
 
-[Step-by-step implementation runbook](IMPLEMENTATION.md)
+A reader opens Books, scans titles, and taps View to read a PDF. Each row shows the original title, author and language when known, with Download as a separate action. Use one scrolling list with natural Myanmar line wrapping, accessible action names that include the title, and a clear loading, empty or retry state. Preserve the list position on return. The reader gives the page the available space, with Back, page position, paging and zoom.
 
-The first release gives readers and listeners three ways into the same Burmese and English Dhamma library. Someone can find a teacher, open a book or talk, save it for a journey, then reopen it in airplane mode at the page or time they left. Both interface languages ship on all platforms. Bookmarks, downloads and progress belong to the current device or browser profile. Browsing requires no account.
+## Index before serving
 
-## Three public repositories
+The web repository owns a scheduled indexer, Firestore metadata database and read-only catalog API. Start at the English and Myanmar ebook indexes on dhammadownload.com and walk other reachable source pages for PDF links. Track listing, author, pagination and redirect links. Resolve relative and encoded URLs, restrict fetches to reviewed source hosts, bound concurrency and back off on errors. Verify PDF signatures for extensionless or mislabeled assets. Record unresolved links for review. Preserve source spelling and provenance, including the listing page and discovered URL.
 
-| Proposed repo | Owns | Platform plan |
-| --- | --- | --- |
-| appamada-web | Browser app, Firebase configuration, catalog publishing and versioned contract fixtures | [Web blueprint](README.md) |
-| appamada-ios | Native iPhone and iPad app, tests and App Store delivery | [iOS blueprint](https://github.com/socheek-del/appamada-ios#readme) |
-| appamada-android | Native phone, tablet and foldable app, tests and Google Play delivery | [Android blueprint](https://github.com/socheek-del/appamada-android#readme) |
+Assign a stable book ID to each distinct PDF edition. Keep URL aliases and use a content digest to reconcile identical files across listings. Keep distinct volumes separate. Store title, optional author and language, canonical asset URL, digest, byte length, source pages, first/last seen and availability. Reuse IDs on recrawl and change the content revision when bytes change. Stage each scan, then publish a complete catalog generation atomically. A failed or partial scan retains the previous generation. Confirm missing assets on a subsequent successful scan before withdrawal. Report pages visited, unique PDFs, duplicates, failures and coverage by source section; reconcile every discovered candidate before claiming full coverage.
 
-Each client pins a compatible contract version and runs the same published sample records through its own decoder. App releases can ship independently. Firebase Hosting serves the new web app and small catalog files. The existing URLs serve the books and recordings on all three platforms. The initial web deployment can use a Firebase hostname while the owner selects the production domain.
+## Client contract · v1
 
-## How people find and return to content
+- `GET /v1/books?limit=50&cursor=…` returns `{items, nextCursor}`. Each item has string fields `id`, `title`, `revision`, `contentUrl`, `sourcePage` and nullable strings `author`, `language`. Use opaque cursors bound to a catalog generation, deterministic title/ID ordering, and null at the end. An expired cursor returns 410 and the client refreshes from page one.
+- `GET /v1/books/{id}` returns one item or 404. `contentUrl` is an Appamāda HTTPS endpoint for that revision. The backend resolves the stored source URL and streams the PDF with application/pdf, length when known, and an ETag. Honor supported range requests or return the full representation. Return 503 for transient source failures and 410 for withdrawn revisions. Hosting must route API requests to the service and support large PDF responses. Catalog listing reads only the database.
+- Exercise all clients against a shared example page with a Myanmar title, missing author, a second page, and an unavailable book. Verify stable pagination while a new generation publishes.
 
-| Destination | Primary action | What a returning user sees |
-| --- | --- | --- |
-| Browse | Choose a teacher, series, topic or format. Preserve the original series order. | Continue reading or listening, followed by the catalog |
-| Search | Search titles, teacher names and aliases. Filter by content language and format independently of the interface language. | Previous query and position when returning from a detail page |
-| Item | Read a PDF or play audio or video. Select a part or an available format. | Progress, download state, source attribution and a clear primary action |
-| Library | Open Downloads, Bookmarks or In progress. | Locally available items first when offline, including teacher and series context |
+## Reading and saving
 
-On first use, follow the supported system language, with English as the proposed fallback. A persistent language setting changes labels without filtering content. Preserve original titles and names, use reviewed Burmese translations for controls, and store a separate normalized search form. Where legacy text appears, keep the source spelling and have a Burmese reader review the Unicode rendering and aliases. Test Myanmar line breaks, tall glyphs, mixed-script titles and Pāli diacritics.
+View fetches the selected revision once into private device storage. Commit a cache entry only after the complete PDF validates. Store enough metadata locally to find and reopen viewed books after offline relaunch. Reuse complete entries, coalesce concurrent requests, discard partial writes on interruption and retain the last readable revision until replacement succeeds. Device storage pressure can evict cached books. If a file is missing, offer retry when online.
 
-## Source catalog and Firebase
+Download is an explicit export. Reuse matching cached bytes or fetch the file, offer the platform save flow with a readable PDF filename, and report failure or cancellation accurately. Cache cleanup has no effect on exported files. Acceptance requires opening a book offline after relaunch, cancelling an export, saving a second copy and opening that copy independently after clearing app storage.
 
-The original indexes distinguish language and format. The homepage also lists Abhidhamma and links to courses and live broadcasts. Plan catalog coverage across every public section of the original site, including books, recorded talks, multipart collections, Abhidhamma, news, useful links, courses and live broadcasts. Preserve navigable source links for experiences hosted by the original site. Record every coverage exception. The website describes tens of thousands of recordings, so the import should work from an owner-supplied index if available, otherwise from incremental, rate-limited reads of approved catalog pages. [Original catalog](https://www.dhammadownload.com/) · [Books](https://www.dhammadownload.com/eBook-English.htm) · [Audio](https://www.dhammadownload.com/AudioInEnglish.htm) · [Video](https://www.dhammadownload.com/VideoInEnglish.htm)
+## Appearance and language
 
-| Record | Fields and behavior |
-| --- | --- |
-| Teacher / collection | Stable ID, original and alternate names, language, ordered item IDs or paginated membership |
-| Item | Stable ID, title, teacher IDs, collection and sequence, content language, topic, source page, ordered asset IDs |
-| Asset | Stable ID, kind, rendition, original URL, active delivery URL, content revision, optional size, duration, page count, captions or transcript, verified client capabilities |
-| Device library | Asset ID and revision, local file handle, byte count and transfer state. Store reading position as a zero-based page and optional relative offset, playback in milliseconds. A bookmark has its own ID, item and asset IDs, location, revision and optional label. |
-| Catalog release | Schema version, release ID, locale search shards, immutable page URLs and checksums, previous good release |
+Offer System (default), Light and Dark. Use warm neutrals, high-contrast text and one accent for actions. Follow live system changes in System mode. Apply appearance to app surfaces and reader controls while preserving original PDF colors.
 
-Use Cloud Firestore for curated metadata and source mappings. Only the publisher identity writes catalog data. Publish versioned public JSON snapshots and compact search indexes to Firebase Hosting from the web repo. Clients fetch the manifest, then the needed shards, and retain the last valid snapshot. This bounds Firestore reads and gives all three apps the same ordering and search vocabulary. Device databases keep enough title, teacher and asset metadata to open a saved item after a cold offline launch.
-
-Stage imports, resolve relative URLs against their source page, preserve original links and review ambiguous duplicates or unexpectedly large deletions. Match existing IDs through a maintained source mapping. Validate references, sequence order and schema before publishing. Upload immutable files before switching the current manifest. Keep the preceding release available for rollback and older supported clients. Keep publisher credentials in protected CI environments. Public clients need read access only to published snapshots.
-
-A mirror move changes the delivery URL under the same asset ID and content revision. A different edition or recording gets a new revision. Keep a previously saved edition usable and identify it in the library. Offer an explicit update. Reuse a page bookmark only for a matching edition or a verified page mapping. Avoid resuming a partial transfer across different bytes.
-
-## Offline and accessibility acceptance
-
-1. Save a PDF, an audio track and a video. Show size when known, progress, cancel, retry and remove. Download to temporary storage and mark available only after validating completeness and committing the file. Resume when the server supplies a usable validator and byte ranges, otherwise restart safely.
-2. Kill the app, switch to airplane mode and reopen each item from Library. Read and bookmark multiple pages, play and seek in each recording, then relaunch and verify position. Deleting a download reclaims its bytes and preserves bookmarks and history.
-3. Interrupt a transfer with network loss, insufficient space and process termination. Reconcile partial files on restart. Distinguish queued, transferring, paused, failed and available. Announce meaningful changes once to assistive technology.
-4. Complete discovery, download and resume with VoiceOver, TalkBack and keyboard where applicable. Label controls with name, action and state. Check focus after closing a reader, large type, contrast, reduced motion and Burmese announcements. Expose PDF text in reading order when present. Identify image-only scans and indicate caption or transcript availability for recordings. Track missing accessible source material for editorial follow-up.
-5. Resize during each task. Keep the selected item, scroll position, active download and single playback session. Keep controls clear of hinges, safe areas and system bars.
-
-## Delivery order and decision gates
-
-| Stage | Evidence required to advance |
-| --- | --- |
-| Source feasibility | Sample both languages, multiple teachers, multipart series, a scan, text PDF, long audio and large video. Record redirects, HTTPS, headers, actual MIME and codecs, byte-range and CORS behavior, file sizes and achievable offline playback on each client. Coordinate corrected URLs, headers or an owner-approved replacement rendition for failing sources. |
-| Vertical slice | One real item of each format completes search → detail → open → download → cold offline reopen on each platform. Demonstrate stable bookmarks after a URL-only migration. |
-| Catalog rollout | Compare imported counts by language and format against source indexes, review duplicates and broken links, test lookup on a low-memory device and rehearse catalog rollback. |
-| Release | Verify bilingual and accessibility acceptance, browser storage behavior, native CI builds, signed beta installs and a restore of the previous web release. Promote beta builds after review. |
-
-Use standard GitHub-hosted Linux and macOS runners in the three public repositories. Cancel superseded checks, keep build artifacts briefly and reserve signed builds for release tags. GitHub's free standard-runner policy covers CI compute. Firebase usage, store memberships and source-host bandwidth have separate terms. Verify Firebase quotas against measured catalog traffic before launch. Existing app listing access, signing ownership, minimum OS/browser versions and the production hostname are release-planning decisions. [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage) · [Firebase quotas and pricing](https://firebase.google.com/pricing)
+Offer English and မြန်မာ under their own names. Initially follow the device language, falling back to English. Switch app-owned labels, errors, export feedback and accessibility text immediately while retaining source titles, PDF content and reading position. Bundle both translations. Expose Settings from Books and the reader and persist both choices locally for offline relaunch.
