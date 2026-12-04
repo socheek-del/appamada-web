@@ -4,7 +4,7 @@ A reader opens Appamāda, finds a Burmese or English book in a list, and chooses
 
 ## Ownership and data flow
 
-The web repository owns the scheduled indexer, database migrations, HTTP service, API fixtures and browser client. Each native repository owns its own reader, cache and export implementation. Proposed first deployment uses a scheduled worker and a catalog API backed by managed PostgreSQL. The existing static web host can serve the browser bundle with a configured API origin. Hosting and database provisioning are implementation work.
+The web repository owns the scheduled indexer, database migrations, HTTP service, API fixtures and browser client. Each native repository owns its own reader, cache and export implementation. Proposed first deployment uses a scheduled worker and a catalog API backed by managed PostgreSQL. Deploy the browser bundle to GitHub Pages using the build and deploy jobs from socheek-del/life. Configure the browser with the deployed API origin. The catalog API, database and scheduled indexer run separately. [Reference deployment workflow](https://github.com/socheek-del/life/blob/main/.github/workflows/deploy.yml)
 
 ## Index all discoverable books
 
