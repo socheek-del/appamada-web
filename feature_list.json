@@ -43,5 +43,26 @@
       "Cancel once, export successfully, evict the cache and open the exported PDF."
     ],
     "passes": false
+  },
+  {
+    "id": "theme",
+    "category": "functional",
+    "description": "Choose System, Light or Dark appearance",
+    "steps": [
+      "In System mode, change device appearance and check Books, Settings and reader controls.",
+      "Select an explicit theme, change device appearance and restart offline. Verify the override persists, controls are legible and PDF page colors are preserved."
+    ],
+    "passes": false
+  },
+  {
+    "id": "language",
+    "category": "functional",
+    "description": "Choose the interface language",
+    "steps": [
+      "Check first launch with Burmese, English and unsupported preferred languages.",
+      "Switch between English and မြန်မာ offline. Check buttons, errors and accessibility labels. Reopen the reader at the same page and confirm the original book title and content.",
+      "Restart offline to verify persistence, then select System and check that device language changes take effect."
+    ],
+    "passes": false
   }
 ]

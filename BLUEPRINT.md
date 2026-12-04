@@ -37,6 +37,14 @@ Example item in a list response (illustrative data):
 
 Clients resolve pdfPath against the API origin. The service looks up the indexed URL by asset ID and validates redirects against approved hosts. Stream from origin on demand, with optional bounded server caching. Never serve changed bytes under an old revision. Return a revision-unavailable error and refresh metadata when the origin changes. Configure browser CORS for the app origin, Range and exposed response headers. Test malformed cursors (400), invalid ranges (416), unavailable upstream files (502/503) and retry. The database remains available for browsing during a source outage.
 
+## Theme and interface language
+
+Provide a Settings control on Books and in the reader toolbar. Both preferences default to System, take effect immediately and persist on the device or browser profile. Returning from Settings restores the list position or the open book, page and zoom.
+
+**Appearance.** Offer System, Light and Dark. System follows live device appearance changes. Use warm white surfaces and dark ink in Light, charcoal surfaces and light text in Dark, and one restrained accent for actions. Keep text, focus rings and selected controls legible in both. Theme the reader toolbar and surrounding canvas. Render the PDF in its original colors, including scans.
+
+**Language.** Offer System, English and မြန်မာ. Display the two language names in their own scripts in either locale. System uses the first supported language in the device or browser preference order, with English as fallback. Bundle both translations for offline switching, including actions, empty states, transfer errors and accessibility labels. Keep original book titles, author names and PDF text in their source language. The interface language applies across the full catalog.
+
 ## Reader and file ownership
 
 View opens an embedded reader with a title, back control, page indicator, paging and zoom. Start a complete app-private cache fill on view. Stage incomplete transfers separately, verify length and PDF validity, then atomically publish by asset ID and revision. Coalesce concurrent reads. Save enough book metadata locally to find and reopen viewed books offline. If storage fills, keep the catalog usable and show a retryable cache error. Evict least recently used inactive entries under storage pressure. Offline availability lasts while the complete copy remains cached.
