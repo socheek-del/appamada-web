@@ -6,7 +6,9 @@ Fetch the list from the configured API origin. Cache the app shell for offline s
 
 Build custom reader controls around [Mozilla PDF.js](https://mozilla.github.io/pdf.js/). Package the worker with the app, render visible pages with a small prefetch window, and keep the text layer for selectable text where available. Read cached bytes locally. For Download use the browser file picker where supported, with a user-initiated browser download fallback. Honor the browser's download-location preference.
 
-Run ./init.sh to verify the blueprint baseline. Add the indexer build and tests to CI with its first implementation. Follow [the build order](IMPLEMENTATION.md).
+Run `./init.sh` to check the backlog, API/indexer integration suite, client tests and production build. CI runs this same entry point. Follow [the build order](IMPLEMENTATION.md), the [API examples](docs/API.md) and the [deployment runbook](docs/DEPLOYMENT.md).
+
+Run `python3 -m pip install -r requirements-dev.txt`, `python3 -m playwright install chromium`, then `python3 scripts/run-browser-acceptance.py` for the clean end-to-end browser journey. It starts disposable local API, PDF fixture and preview servers.
 
 Open Settings from Books or the reader to choose System, Light or Dark appearance and System, English or မြန်မာ interface language. Apply preferences immediately and persist them locally for offline use.
 

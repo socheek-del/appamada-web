@@ -1,0 +1,1 @@
+ALTER TABLE source_pages ADD COLUMN parser_version INTEGER NOT NULL DEFAULT 0;

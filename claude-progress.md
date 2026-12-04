@@ -15,3 +15,26 @@ Added search, continue reading, cache controls, page navigation and book reports
 Specified platform-native UI, monochrome themes and text-scaling acceptance. Verified the feature backlog with ./init.sh. Visual acceptance awaits the first screens.
 
 Documented the GitHub Pages deployment structure from socheek-del/life for the first web client build. Verified the blueprint baseline with ./init.sh.
+
+## Session record · 2026-12-04 (implementation and acceptance)
+
+Completed the 13 web features in `feature_list.json` in the repository build order. Each feature now has reproducible evidence in the backlog.
+
+### Index and API
+
+- `./init.sh` runs the Python, JavaScript and production-build checks. The latest run passed 17 Python tests (16 passed; the PostgreSQL integration test was skipped locally), 4 JavaScript tests and the Vite production build.
+- `tests/test_indexer.py` exercises bounded and resumable discovery, repeated fixture crawls with stable asset IDs, interrupted runs, duplicate redirect aliases, false-positive cleanup, durable candidate retries, Unicode URL normalization and coverage publication.
+- Live crawl `ff612107-15d3-4192-91aa-afd58f5ae8fe` traversed 823 source pages, examined 5,845 PDF candidates and indexed 2,461 assets. It recorded 661 duplicate links and coverage across 205 sections: Myanmar 2,296 books/2,346 assets, English 78/79, and unknown language 34/36.
+- The live run is `partial` with 19 failed source pages and 56 failed candidate observations representing 27 distinct PDF URLs. All are in the coverage exceptions; there are no pending candidate checks. The source host also returned 403/404 responses for unavailable media pages and some candidate PDFs could not be verified.
+- A temporary WSGI API smoke check exercised `/healthz`, search, detail and PDF byte ranges against real English and Myanmar records. Both PDF requests returned `206` with the `%PDF-` signature.
+
+### Browser features
+
+- `/Users/thethtun/Downloads/my_books/venv/bin/python scripts/run-browser-acceptance.py` passed against the local API and Vite preview. It checks 122 books across pages; list-position restore; English and Burmese search; text and image-only PDFs; multipart reading, page jump and outline navigation; settings in the reader; theme/language fallback; exact offline resume; interrupted cache retry and eviction; list/reader problem reports with retry; explicit export and independent PDF parsing; keyboard focus, reduced motion and a 720 CSS pixel layout.
+- `APPAMADA_DATABASE_URL=... APPAMADA_WEB_ORIGIN=... APPAMADA_CURSOR_SECRET=... docker compose config -q` passed. The Docker daemon is unavailable in this environment, so the container stack could not be started locally.
+
+### Remaining checks and next action
+
+- `tests/test_postgres.py` is enabled in `.github/workflows/verify.yml` against PostgreSQL 16. It remains the one local skip because `APPAMADA_TEST_DATABASE_URL` is not configured; inspect the main-branch Actions run after pushing and fix any CI failures.
+- GitHub Pages deployment is gated on the repository variable `APPAMADA_API_ORIGIN`; the API and managed PostgreSQL endpoint are deployment-specific. Inspect the Pages workflow result after the push. If the variable is absent, deployment stays skipped as documented in `docs/DEPLOYMENT.md`.
+- Stage the feature evidence and progress record, commit the verified implementation, push directly to `main`, and monitor the resulting workflow runs.

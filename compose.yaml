@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      APPAMADA_DATABASE_URL: ${APPAMADA_DATABASE_URL:?Set a managed PostgreSQL connection URL}
+      APPAMADA_WEB_ORIGIN: ${APPAMADA_WEB_ORIGIN:?Set the public web origin for API CORS}
+      APPAMADA_ASSET_HOSTS: ${APPAMADA_ASSET_HOSTS:-dhammadownload.com,www.dhammadownload.com}
+      APPAMADA_CURSOR_SECRET: ${APPAMADA_CURSOR_SECRET:?Set an API cursor signing secret}
+    ports:
+      - "${APPAMADA_API_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  indexer:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "catalog.scheduler", "--interval-hours", "${APPAMADA_INDEX_INTERVAL_HOURS:-24}", "--delay", "${APPAMADA_CRAWL_DELAY:-0.4}"]
+    environment:
+      APPAMADA_DATABASE_URL: ${APPAMADA_DATABASE_URL:?Set a managed PostgreSQL connection URL}
+      APPAMADA_APPROVED_ASSET_HOSTS: ${APPAMADA_APPROVED_ASSET_HOSTS:-}
+      APPAMADA_INDEXER_LOCK_PATH: /tmp/appamada-indexer.lock

@@ -1,0 +1,68 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    if: ${{ vars.APPAMADA_API_ORIGIN != '' }}
+    env:
+      VITE_APPAMADA_API_ORIGIN: ${{ vars.APPAMADA_API_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Check API origin
+        run: test -n "$VITE_APPAMADA_API_ORIGIN" || { echo 'Set the APPAMADA_API_ORIGIN repository variable before deploying.'; exit 1; }
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify deployed site and catalog API
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          API_ORIGIN: ${{ vars.APPAMADA_API_ORIGIN }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+
+          with urllib.request.urlopen(os.environ["SITE_URL"], timeout=30) as response:
+              page = response.read().decode("utf-8", errors="replace")
+              assert response.status == 200 and "Appamāda" in page, "Published site did not load Appamāda"
+          api = os.environ["API_ORIGIN"].rstrip("/") + "/"
+          with urllib.request.urlopen(urllib.parse.urljoin(api, "healthz"), timeout=30) as response:
+              assert json.load(response).get("status") == "ok", "Catalog API health check failed"
+          with urllib.request.urlopen(urllib.parse.urljoin(api, "v1/books?limit=1"), timeout=30) as response:
+              listing = json.load(response)
+              assert response.status == 200 and listing.get("items"), "Catalog API returned no books"
+          print("Published site and catalog API passed smoke checks.")
+          PY

@@ -6,7 +6,12 @@
     "steps": [
       "Repeat and resume a crawl, compare identities, reconcile candidates and publish coverage."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "tests/test_indexer.py via ./init.sh: interrupted/resumed and repeated fixture crawls preserve asset IDs, retry failed candidates, reconcile redirect aliases, and publish coverage.",
+      "Live crawl ff612107-15d3-4192-91aa-afd58f5ae8fe: 823 source pages, 5,845 PDF candidates, 2,461 indexed assets, 661 duplicate links; coverage spans 2,296 Myanmar books/2,346 assets, 78 English books/79 assets, and 34 unknown-language books/36 assets across 205 sections.",
+      "The live run has no pending candidates. Its partial status and coverage JSON preserve 19 failed source pages plus 56 failed candidate observations (27 distinct PDF URLs) as 75 explicit exceptions; the Unicode-path retry test now verifies legacy Burmese URLs."
+    ]
   },
   {
     "id": "api",
@@ -15,7 +20,12 @@
     "steps": [
       "Page across a refresh, fetch a byte range and handle a withdrawn book."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "./init.sh: API tests cover stable catalog snapshots/cursors, query variants, 404/410 states, reports with revision checks, byte ranges, changed-source revisions, and PostgreSQL SQL adaptation.",
+      "Live WSGI smoke called /healthz, /v1/books search, book detail, and ranged PDF paths for real English and Myanmar books; both asset requests returned 206 and the %PDF- signature.",
+      "tests/test_postgres.py is configured in CI with PostgreSQL 16; the local integration case was skipped because APPAMADA_TEST_DATABASE_URL is not configured."
+    ]
   },
   {
     "id": "list",
@@ -24,7 +34,10 @@
     "steps": [
       "Load two pages and return from a long-title book with list position intact."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: loaded 122 books across API pages, searched beyond page one, and restored the prior list position after opening a long-title book."
+    ]
   },
   {
     "id": "reader",
@@ -33,7 +46,10 @@
     "steps": [
       "Open scanned and text PDFs, zoom, restart offline and reopen the completed revision."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: read image-only scanned and text PDFs, switched multipart files, jumped pages, zoomed, rotated, followed an outline entry, and reopened the reader offline."
+    ]
   },
   {
     "id": "export",
@@ -42,7 +58,10 @@
     "steps": [
       "Cancel once, export successfully, evict the cache and open the exported PDF."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: canceled a save, exported a PDF, parsed the saved file independently with PDF.js, cleared the cache, and confirmed the export remained readable."
+    ]
   },
   {
     "id": "theme",
@@ -52,7 +71,10 @@
       "In System mode, change device appearance and check Books, Settings and reader controls.",
       "Select an explicit theme, change device appearance and restart offline. Verify the override persists, controls are legible and PDF page colors are preserved."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: verified System follows device appearance, explicit Dark survives appearance changes and offline restart, and reader settings preserve page and zoom."
+    ]
   },
   {
     "id": "language",
@@ -63,7 +85,10 @@
       "Switch between English and မြန်မာ offline. Check buttons, errors and accessibility labels. Reopen the reader at the same page and confirm the original book title and content.",
       "Restart offline to verify persistence, then select System and check that device language changes take effect."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: switched English/Burmese in settings and reader, retained the original book title, restored System language, selected Burmese for my-MM, and fell back to English for th-TH."
+    ]
   },
   {
     "id": "search",
@@ -73,7 +98,10 @@
       "Search for a partial Burmese title and an English author whose books fall beyond the first catalog page. Check matching results in either interface language.",
       "Try a documented spelling variant, a query with no matches and clearing the query. Verify original titles and known book languages appear in results."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: found a Burmese partial title and an English author beyond page one, found a spelling variant, showed no-match state, and cleared the query."
+    ]
   },
   {
     "id": "resume",
@@ -83,7 +111,10 @@
       "On first launch show Search and the book list. Open part two of a book and advance several pages.",
       "Restart offline with the PDF cached. Tap Continue reading and verify the exact part and page. If the file was evicted, retain progress and explain how to reopen it online."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: after offline reload, Continue reading reopened the cached second part at page 2."
+    ]
   },
   {
     "id": "cache-controls",
@@ -93,7 +124,10 @@
       "Interrupt a cache fill. Confirm Available offline appears only after a complete, verified copy exists and disappears after eviction.",
       "Inspect cache usage in Settings, clear the PDF cache and verify the reported usage and badges update. Check that reading progress and previously exported files survive."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: interrupted a PDF transfer, withheld offline availability until retry succeeded, showed cache usage, cleared cached PDFs, and retained progress and exports."
+    ]
   },
   {
     "id": "page-navigation",
@@ -103,7 +137,10 @@
       "Enter a valid page number in a long scan with no outline. Try an out-of-range page and verify the current page is retained.",
       "Open a PDF with an embedded outline and follow an entry to its destination. Verify the page indicator updates."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: jumped to page 2, confirmed an out-of-range page leaves page 2 displayed, and followed a PDF contents entry to page 2."
+    ]
   },
   {
     "id": "report",
@@ -113,7 +150,10 @@
       "From a book with a broken PDF, choose Report a problem without opening the file. Report a wrong volume or missing pages from the reader as well.",
       "Verify the received report identifies the book, asset, revision and issue. Simulate a failed submission and verify the form offers retry without showing success."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: submitted a broken-file report from the book list, simulated a failed reader report, retried it successfully, and verified the report receipt; API tests verify book, asset, and revision persistence."
+    ]
   },
   {
     "id": "native-design",
@@ -123,6 +163,9 @@
       "Review Books, reader controls and Settings in both themes. Check native navigation, visible focus, text hierarchy and reduced-motion behavior.",
       "At 200% browser zoom, verify a long Burmese title and its marks display fully, actions remain reachable and PDF zoom is independent of interface text size."
     ],
-    "passes": false
+    "passes": true,
+    "evidence": [
+      "scripts/run-browser-acceptance.py: checked dark/light controls, readable wrapped Burmese text at 720 CSS px (effective 200% zoom), no horizontal overflow, keyboard-visible focus, and reduced-motion timing."
+    ]
   }
 ]
