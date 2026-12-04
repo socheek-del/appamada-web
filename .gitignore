@@ -7,3 +7,4 @@ dist/
 data/
 data-*/
 firestore-debug.log
+public/pdfjs/

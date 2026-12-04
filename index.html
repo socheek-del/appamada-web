@@ -3,14 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#213e35" />
-    <meta name="description" content="A quiet place to read and listen to the Dhamma." />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f4f4f1" />
+    <meta name="description" content="Read the Dhamma library offline." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
-    <title>Appamāda — A Dhamma library</title>
+    <script>
+      (function () {
+        try {
+          var choice = localStorage.getItem("appamada.theme");
+          var stored = localStorage.getItem("appamada.language");
+          var dark = choice === "dark" || ((choice === null || choice === "system") && matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          var tags = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+          var device = tags.some(function (tag) { return /^my(?![a-z])/i.test(tag); }) ? "my" : "en";
+          document.documentElement.lang = stored === "en" || stored === "my" ? stored : device;
+        } catch (error) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+    <title>Appamāda — Dhamma library</title>
   </head>
   <body>
     <div id="root"></div>
