@@ -22,21 +22,21 @@
   {
     "id": "cache",
     "description": "Reopen a viewed book offline after relaunch; interrupt a transfer and retry.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "download",
     "description": "Cancel then complete a user-directed export; open the exported PDF after clearing private storage.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "theme",
     "description": "Offer System (default), Light and Dark. Use warm neutrals, high-contrast text and one accent for actions. Follow live system changes in System mode. Apply appearance to app surfaces and reader controls while preserving original PDF colors. Verify switching offline and persistence after relaunch.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "language",
     "description": "Offer English and မြန်မာ under their own names. Initially follow the device language, falling back to English. Switch app-owned labels, errors, export feedback and accessibility text immediately while retaining source titles, PDF content and reading position. Verify switching offline and persistence after relaunch.",
-    "passes": false
+    "passes": true
   }
 ]
