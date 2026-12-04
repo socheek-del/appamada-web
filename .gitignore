@@ -3,3 +3,7 @@ dist/
 .firebase/
 *.log
 .DS_Store
+
+data/
+data-*/
+firestore-debug.log
