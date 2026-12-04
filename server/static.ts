@@ -29,7 +29,7 @@ export async function serveStatic(req: IncomingMessage, res: ServerResponse, roo
   if (pathname === null) return notFound(res);
 
   const rootDir = resolve(root);
-  const candidate = resolve(join(rootDir, normalize(pathname)));
+  const candidate = resolve(join(rootDir, normalize(pathname === "/" ? "/index.html" : pathname)));
   if (candidate !== rootDir && !candidate.startsWith(rootDir + sep)) return notFound(res);
 
   const file = await regularFile(candidate);

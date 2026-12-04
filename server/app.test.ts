@@ -45,6 +45,15 @@ describe("static serving", () => {
     });
   });
 
+  it("serves the shell at the root for any Accept header", async () => {
+    const { root } = await fixtureRoot();
+    await run({ distDir: root }, async (origin) => {
+      const response = await fetch(`${origin}/`);
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /<title>app<\/title>/);
+    });
+  });
+
   it("falls back to the app shell for client routes only", async () => {
     const { root } = await fixtureRoot();
     await run({ distDir: root }, async (origin) => {
