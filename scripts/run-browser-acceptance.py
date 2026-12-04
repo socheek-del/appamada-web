@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -38,14 +39,30 @@ def wait_for(url: str, process: subprocess.Popen, name: str) -> None:
 
 def stop(processes: list[tuple[str, subprocess.Popen]]) -> None:
     for _, process in reversed(processes):
-        if process.poll() is None:
-            process.terminate()
+        try:
+            if os.name == "posix":
+                os.killpg(process.pid, signal.SIGTERM)
+            elif process.poll() is None:
+                process.terminate()
+        except ProcessLookupError:
+            pass
     for name, process in reversed(processes):
         try:
             output, _ = process.communicate(timeout=5)
         except subprocess.TimeoutExpired:
-            process.kill()
-            output, _ = process.communicate()
+            try:
+                if os.name == "posix":
+                    os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
+            except ProcessLookupError:
+                pass
+            try:
+                output, _ = process.communicate(timeout=5)
+            except subprocess.TimeoutExpired:
+                output = "Timed out while collecting server output."
+                if process.stdout:
+                    process.stdout.close()
         if process.returncode not in (0, -15, -2, 130, 143):
             print(f"{name} output:\n{output[-4000:]}", file=sys.stderr)
 
@@ -74,20 +91,24 @@ def main() -> None:
             fixture = subprocess.Popen([sys.executable, "-m", "http.server", str(fixture_port),
                                         "--bind", "127.0.0.1", "--directory", "fixtures/api"],
                                        cwd=ROOT, env=environment, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, text=True)
+                                       stderr=subprocess.STDOUT, text=True,
+                                       start_new_session=(os.name == "posix"))
             processes.append(("PDF fixture server", fixture))
             api = subprocess.Popen([sys.executable, "-m", "catalog.server", "--db", database,
                                     "--host", "127.0.0.1", "--port", str(api_port)],
                                    cwd=ROOT, env=environment, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, text=True)
+                                   stderr=subprocess.STDOUT, text=True,
+                                   start_new_session=(os.name == "posix"))
             processes.append(("catalog API", api))
             wait_for(f"{fixture_origin}/sample.pdf", fixture, "PDF fixture server")
             wait_for(f"{api_origin}/healthz", api, "catalog API")
             subprocess.run(["npm", "run", "build"], cwd=ROOT, env=environment, check=True)
-            preview = subprocess.Popen(["npm", "run", "preview", "--", "--host", "127.0.0.1",
-                                        "--port", str(web_port), "--strictPort", "--bypass-lock"],
+            preview = subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "preview",
+                                        "--host", "127.0.0.1", "--port", str(web_port),
+                                        "--strictPort", "--bypass-lock"],
                                        cwd=ROOT, env=environment, stdout=subprocess.PIPE,
-                                       stderr=subprocess.STDOUT, text=True)
+                                       stderr=subprocess.STDOUT, text=True,
+                                       start_new_session=(os.name == "posix"))
             processes.append(("Vite preview", preview))
             wait_for(web_origin, preview, "Vite preview")
             subprocess.run([sys.executable, "tests/browser_acceptance.py"], cwd=ROOT,

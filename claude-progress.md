@@ -1,6 +1,6 @@
 # Current verified state
 
-Repository root is appamada-web. Run ./init.sh from this directory to verify the blueprint and feature backlog. The replacement blueprint and harness are present. Product acceptance is pending.
+Repository root is appamada-web. All 13 implementation targets in `feature_list.json` are complete and marked passing with evidence. `./init.sh` passes locally, and the full browser acceptance entry point passes locally. The latest GitHub browser run exposed a harness cleanup hang after the suite had printed success; a process-group cleanup fix now passes locally and awaits a fresh CI run.
 
 ## Session record · 2026-12-04
 
@@ -57,3 +57,9 @@ Completed the 13 web features in `feature_list.json` in the repository build ord
 - GitHub Actions on `d1e2284` passed `./init.sh` with all 17 Python tests against PostgreSQL 16, all 4 JavaScript tests, and the production build. Chromium installation succeeded; the browser acceptance step remained active for more than nine minutes, while GitHub did not expose logs until the job completes.
 - The same full browser suite passes locally. Bounded the exported-PDF validation and service-worker readiness wait, and set a 10-minute limit on the browser acceptance workflow step.
 - Added the successful PostgreSQL 16 CI run to API feature evidence. Next: commit and push these harness limits, then inspect the new run for a completion or a specific browser failure.
+
+## Browser harness cleanup follow-up · 2026-12-04
+
+- GitHub Actions run `47370892342` on `36c59d9` showed the browser suite printing its success message after about 11 seconds, then timing out ten minutes later. The stall was in `scripts/run-browser-acceptance.py` cleanup: Vite was launched through the `npm` wrapper, and its child process kept the wrapper's output pipe open after the wrapper was terminated.
+- Changed the harness to start each server in its own process group, terminate the whole group with bounded waits, and launch Vite's CLI directly through Node. The local command `/Users/thethtun/Downloads/my_books/venv/bin/python scripts/run-browser-acceptance.py` now exits 0 after printing the acceptance success message.
+- Next: commit and push this cleanup fix, then verify the replacement main-branch run completes successfully and record the run here and in `feature_list.json`.

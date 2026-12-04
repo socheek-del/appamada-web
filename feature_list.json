@@ -37,7 +37,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: loaded 122 books across API pages, searched beyond page one, and restored the prior list position after opening a long-title book."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): loaded 122 books across API pages, searched beyond page one, and restored the prior list position after opening a long-title book."
     ]
   },
   {
@@ -49,7 +49,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: read image-only scanned and text PDFs, switched multipart files, jumped pages, zoomed, rotated, followed an outline entry, and reopened the reader offline."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): read image-only scanned and text PDFs, switched multipart files, jumped pages, zoomed, rotated, followed an outline entry, and reopened the reader offline."
     ]
   },
   {
@@ -61,7 +61,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: canceled a save, exported a PDF, parsed the saved file independently with PDF.js, cleared the cache, and confirmed the export remained readable."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): canceled a save, exported a PDF, parsed the saved file independently with PDF.js, cleared the cache, and confirmed the export remained readable."
     ]
   },
   {
@@ -74,7 +74,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: verified System follows device appearance, explicit Dark survives appearance changes and offline restart, and reader settings preserve page and zoom."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): verified System follows device appearance, explicit Dark survives appearance changes and offline restart, and reader settings preserve page and zoom."
     ]
   },
   {
@@ -88,7 +88,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: switched English/Burmese in settings and reader, retained the original book title, restored System language, selected Burmese for my-MM, and fell back to English for th-TH."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): switched English/Burmese in settings and reader, retained the original book title, restored System language, selected Burmese for my-MM, and fell back to English for th-TH."
     ]
   },
   {
@@ -101,7 +101,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: found a Burmese partial title and an English author beyond page one, found a spelling variant, showed no-match state, and cleared the query."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): found a Burmese partial title and an English author beyond page one, found a spelling variant, showed no-match state, and cleared the query."
     ]
   },
   {
@@ -114,7 +114,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: after offline reload, Continue reading reopened the cached second part at page 2."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): after offline reload, Continue reading reopened the cached second part at page 2."
     ]
   },
   {
@@ -127,7 +127,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: interrupted a PDF transfer, withheld offline availability until retry succeeded, showed cache usage, cleared cached PDFs, and retained progress and exports."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): interrupted a PDF transfer, withheld offline availability until retry succeeded, showed cache usage, cleared cached PDFs, and retained progress and exports."
     ]
   },
   {
@@ -140,7 +140,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: jumped to page 2, confirmed an out-of-range page leaves page 2 displayed, and followed a PDF contents entry to page 2."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): jumped to page 2, confirmed an out-of-range page leaves page 2 displayed, and followed a PDF contents entry to page 2."
     ]
   },
   {
@@ -153,7 +153,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: submitted a broken-file report from the book list, simulated a failed reader report, retried it successfully, and verified the report receipt; API tests verify book, asset, and revision persistence."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): submitted a broken-file report from the book list, simulated a failed reader report, retried it successfully, and verified the report receipt; API tests verify book, asset, and revision persistence."
     ]
   },
   {
@@ -166,7 +166,7 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py: checked dark/light controls, readable wrapped Burmese text at 720 CSS px (effective 200% zoom), no horizontal overflow, keyboard-visible focus, and reduced-motion timing."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): checked dark/light controls, readable wrapped Burmese text at 720 CSS px (effective 200% zoom), no horizontal overflow, keyboard-visible focus, and reduced-motion timing."
     ]
   }
 ]
