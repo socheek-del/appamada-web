@@ -13,6 +13,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@google-cloud/firestore": "^9.4.1",
+    "node-html-parser": "^9.0.10",
+    "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -21,6 +24,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "tsx": "^4.23.15",
     "typescript": "7.0.2",
     "vite": "8.4.0"
   }
