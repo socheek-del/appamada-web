@@ -24,7 +24,8 @@
     "evidence": [
       "./init.sh: API tests cover stable catalog snapshots/cursors, query variants, 404/410 states, reports with revision checks, byte ranges, changed-source revisions, and PostgreSQL SQL adaptation.",
       "Live WSGI smoke called /healthz, /v1/books search, book detail, and ranged PDF paths for real English and Myanmar books; both asset requests returned 206 and the %PDF- signature.",
-      "tests/test_postgres.py is configured in CI with PostgreSQL 16; the local integration case was skipped because APPAMADA_TEST_DATABASE_URL is not configured."
+      "tests/test_postgres.py is configured in CI with PostgreSQL 16; the local integration case was skipped because APPAMADA_TEST_DATABASE_URL is not configured.",
+      "GitHub Actions on d1e2284: all 17 Python tests passed against PostgreSQL 16 (including the persisted catalog snapshot and report integration case)."
     ]
   },
   {

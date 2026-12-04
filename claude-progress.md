@@ -51,3 +51,9 @@ Completed the 13 web features in `feature_list.json` in the repository build ord
 - On commit `d475ad6`, all 17 Python tests passed in GitHub Actions, including the PostgreSQL integration test, and the 4 JavaScript tests and production build passed.
 - Browser setup then failed because `ubuntu-latest` resolved to Ubuntu 26.04, which the pinned Playwright 1.58.0 does not support for `install --with-deps`.
 - Pinned the verification job to `ubuntu-24.04`, the supported runner for the current Playwright version. Local browser acceptance still passes; the new main-branch run must confirm CI browser installation and acceptance.
+
+## Browser acceptance timeout follow-up · 2026-12-04
+
+- GitHub Actions on `d1e2284` passed `./init.sh` with all 17 Python tests against PostgreSQL 16, all 4 JavaScript tests, and the production build. Chromium installation succeeded; the browser acceptance step remained active for more than nine minutes, while GitHub did not expose logs until the job completes.
+- The same full browser suite passes locally. Bounded the exported-PDF validation and service-worker readiness wait, and set a 10-minute limit on the browser acceptance workflow step.
+- Added the successful PostgreSQL 16 CI run to API feature evidence. Next: commit and push these harness limits, then inspect the new run for a completion or a specific browser failure.

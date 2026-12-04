@@ -164,7 +164,7 @@ def main() -> None:
         resource_urls = page.evaluate("performance.getEntriesByType('resource').map(resource => resource.name)")
         pdf_module = next(url for url in resource_urls if "/assets/pdf-" in url and url.endswith(".js"))
         pdf_worker = next(url for url in resource_urls if "/assets/pdf.worker.min-" in url and url.endswith(".mjs"))
-        exported_pdf = page.evaluate("""async ({encoded, moduleUrl, workerUrl}) => {
+        exported_pdf = page.evaluate("""async ({encoded, moduleUrl, workerUrl}) => Promise.race([ (async () => {
           const pdfjs = await import(moduleUrl);
           pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
           const data = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
@@ -172,11 +172,11 @@ def main() -> None:
           const firstPage = await document.getPage(1);
           const text = await firstPage.getTextContent();
           return { pages: document.numPages, textItems: text.items.length };
-        }""", {"encoded": base64.b64encode(exported_bytes).decode(), "moduleUrl": pdf_module, "workerUrl": pdf_worker})
+        })(), new Promise((_, reject) => setTimeout(() => reject(new Error("Exported PDF validation timed out")), 30000)) ])""",
+            {"encoded": base64.b64encode(exported_bytes).decode(), "moduleUrl": pdf_module, "workerUrl": pdf_worker})
         assert exported_pdf["pages"] == 2 and exported_pdf["textItems"] > 0
 
-        page.evaluate("navigator.serviceWorker.ready")
-        page.wait_for_function("!!navigator.serviceWorker.controller")
+        page.wait_for_function("!!navigator.serviceWorker.controller", timeout=15000)
         page.context.set_offline(True)
         page.reload(wait_until="networkidle")
         try:
