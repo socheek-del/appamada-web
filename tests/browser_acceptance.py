@@ -212,6 +212,7 @@ def main() -> None:
         page.get_by_role("heading", name="မြန်မာဘာသာဖြင့် ဖတ်ရှုရန် စာအုပ်").wait_for()
         assert page.locator(".book-title").first.is_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2")
+        page.locator("#book-results .book-row .primary-button").first.focus()
         page.keyboard.press("Tab")
         assert page.evaluate("document.activeElement.matches(':focus-visible') && parseFloat(getComputedStyle(document.activeElement).outlineWidth) >= 2")
         assert page.evaluate("getComputedStyle(document.querySelector('.book-row')).transitionDuration.includes('1e-05s') || getComputedStyle(document.querySelector('.book-row')).transitionDuration.includes('0.01ms')")

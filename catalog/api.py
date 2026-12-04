@@ -203,7 +203,7 @@ class CatalogApplication:
                     raise APIError(400, "invalid_cursor", "The catalog cursor is invalid or expired.")
                 items, offset = json.loads(snap["items_json"]), cursor["offset"]
             else:
-                rows = db.execute("SELECT id,title,author FROM books WHERE status='published' ORDER BY title COLLATE NOCASE,id").fetchall()
+                rows = db.execute("SELECT id,title,author FROM books WHERE status='published' ORDER BY LOWER(title),id").fetchall()
                 needle = q.casefold()
                 items = []
                 for row in rows:

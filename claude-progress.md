@@ -38,3 +38,10 @@ Completed the 13 web features in `feature_list.json` in the repository build ord
 - `tests/test_postgres.py` is enabled in `.github/workflows/verify.yml` against PostgreSQL 16. It remains the one local skip because `APPAMADA_TEST_DATABASE_URL` is not configured; inspect the main-branch Actions run after pushing and fix any CI failures.
 - GitHub Pages deployment is gated on the repository variable `APPAMADA_API_ORIGIN`; the API and managed PostgreSQL endpoint are deployment-specific. Inspect the Pages workflow result after the push. If the variable is absent, deployment stays skipped as documented in `docs/DEPLOYMENT.md`.
 - Stage the feature evidence and progress record, commit the verified implementation, push directly to `main`, and monitor the resulting workflow runs.
+
+## Main-branch CI follow-up · 2026-12-04
+
+- Pushed `62472df` to `main`. GitHub Actions started the verification workflow; its PostgreSQL integration test exposed SQLite-only `COLLATE NOCASE` in the catalog ordering query (the endpoint returned 503 on PostgreSQL).
+- Replaced that collation with portable `LOWER(title)` ordering. After the fix, `./init.sh` passed locally (17 Python tests: 16 passed and 1 PostgreSQL integration skip, plus 4 JavaScript tests and production build) and `/Users/thethtun/Downloads/my_books/venv/bin/python scripts/run-browser-acceptance.py` passed.
+- The Pages workflow was skipped because the repository variable `APPAMADA_API_ORIGIN` is unset. The client is ready to publish once a public API origin and managed database deployment are configured.
+- Next: commit and push the PostgreSQL fix, then inspect the new verification run and update this record with its result.
