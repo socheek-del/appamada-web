@@ -10,7 +10,8 @@
     "evidence": [
       "tests/test_indexer.py via ./init.sh: interrupted/resumed and repeated fixture crawls preserve asset IDs, retry failed candidates, reconcile redirect aliases, and publish coverage.",
       "Live crawl ff612107-15d3-4192-91aa-afd58f5ae8fe: 823 source pages, 5,845 PDF candidates, 2,461 indexed assets, 661 duplicate links; coverage spans 2,296 Myanmar books/2,346 assets, 78 English books/79 assets, and 34 unknown-language books/36 assets across 205 sections.",
-      "The live run has no pending candidates. Its partial status and coverage JSON preserve 19 failed source pages plus 56 failed candidate observations (27 distinct PDF URLs) as 75 explicit exceptions; the Unicode-path retry test now verifies legacy Burmese URLs."
+      "The live run has no pending candidates. Its partial status and coverage JSON preserve 19 failed source pages plus 56 failed candidate observations (27 distinct PDF URLs) as 75 explicit exceptions; the Unicode-path retry test now verifies legacy Burmese URLs.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed every indexer and database test in ./init.sh: 17 Python tests, zero skips."
     ]
   },
   {
@@ -25,7 +26,8 @@
       "./init.sh: API tests cover stable catalog snapshots/cursors, query variants, 404/410 states, reports with revision checks, byte ranges, changed-source revisions, and PostgreSQL SQL adaptation.",
       "Live WSGI smoke called /healthz, /v1/books search, book detail, and ranged PDF paths for real English and Myanmar books; both asset requests returned 206 and the %PDF- signature.",
       "tests/test_postgres.py is configured in CI with PostgreSQL 16; the local integration case was skipped because APPAMADA_TEST_DATABASE_URL is not configured.",
-      "GitHub Actions on d1e2284: all 17 Python tests passed against PostgreSQL 16 (including the persisted catalog snapshot and report integration case)."
+      "GitHub Actions on d1e2284: all 17 Python tests passed against PostgreSQL 16 (including the persisted catalog snapshot and report integration case).",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the PostgreSQL 16 integration test and all 17 Python tests with zero skips."
     ]
   },
   {
@@ -37,7 +39,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): loaded 122 books across API pages, searched beyond page one, and restored the prior list position after opening a long-title book."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): loaded 122 books across API pages, searched beyond page one, and restored the prior list position after opening a long-title book.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -49,7 +52,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): read image-only scanned and text PDFs, switched multipart files, jumped pages, zoomed, rotated, followed an outline entry, and reopened the reader offline."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): read image-only scanned and text PDFs, switched multipart files, jumped pages, zoomed, rotated, followed an outline entry, and reopened the reader offline.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -61,7 +65,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): canceled a save, exported a PDF, parsed the saved file independently with PDF.js, cleared the cache, and confirmed the export remained readable."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): canceled a save, exported a PDF, parsed the saved file independently with PDF.js, cleared the cache, and confirmed the export remained readable.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -74,7 +79,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): verified System follows device appearance, explicit Dark survives appearance changes and offline restart, and reader settings preserve page and zoom."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): verified System follows device appearance, explicit Dark survives appearance changes and offline restart, and reader settings preserve page and zoom.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -88,7 +94,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): switched English/Burmese in settings and reader, retained the original book title, restored System language, selected Burmese for my-MM, and fell back to English for th-TH."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): switched English/Burmese in settings and reader, retained the original book title, restored System language, selected Burmese for my-MM, and fell back to English for th-TH.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -101,7 +108,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): found a Burmese partial title and an English author beyond page one, found a spelling variant, showed no-match state, and cleared the query."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): found a Burmese partial title and an English author beyond page one, found a spelling variant, showed no-match state, and cleared the query.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -114,7 +122,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): after offline reload, Continue reading reopened the cached second part at page 2."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): after offline reload, Continue reading reopened the cached second part at page 2.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -127,7 +136,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): interrupted a PDF transfer, withheld offline availability until retry succeeded, showed cache usage, cleared cached PDFs, and retained progress and exports."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): interrupted a PDF transfer, withheld offline availability until retry succeeded, showed cache usage, cleared cached PDFs, and retained progress and exports.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -140,7 +150,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): jumped to page 2, confirmed an out-of-range page leaves page 2 displayed, and followed a PDF contents entry to page 2."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): jumped to page 2, confirmed an out-of-range page leaves page 2 displayed, and followed a PDF contents entry to page 2.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -153,7 +164,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): submitted a broken-file report from the book list, simulated a failed reader report, retried it successfully, and verified the report receipt; API tests verify book, asset, and revision persistence."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): submitted a broken-file report from the book list, simulated a failed reader report, retried it successfully, and verified the report receipt; API tests verify book, asset, and revision persistence.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   },
   {
@@ -166,7 +178,8 @@
     ],
     "passes": true,
     "evidence": [
-      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): checked dark/light controls, readable wrapped Burmese text at 720 CSS px (effective 200% zoom), no horizontal overflow, keyboard-visible focus, and reduced-motion timing."
+      "scripts/run-browser-acceptance.py (full local entry-point run exited 0 after server cleanup): checked dark/light controls, readable wrapped Burmese text at 720 CSS px (effective 200% zoom), no horizontal overflow, keyboard-visible focus, and reduced-motion timing.",
+      "GitHub Actions run 47373819800 on commit dbb55c3 passed the full browser acceptance suite."
     ]
   }
 ]

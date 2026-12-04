@@ -1,6 +1,6 @@
 # Current verified state
 
-Repository root is appamada-web. All 13 implementation targets in `feature_list.json` are complete and marked passing with evidence. `./init.sh` passes locally, and the full browser acceptance entry point passes locally. The latest GitHub browser run exposed a harness cleanup hang after the suite had printed success; a process-group cleanup fix now passes locally and awaits a fresh CI run.
+Repository root is appamada-web. All 13 implementation targets in `feature_list.json` are complete and marked passing with evidence. `./init.sh` and the full browser acceptance entry point pass locally. GitHub Actions run `47373819800` passed the full verification workflow on `dbb55c3`; the Pages deployment workflow remains skipped because `APPAMADA_API_ORIGIN` is not configured.
 
 ## Session record · 2026-12-04
 
@@ -50,16 +50,17 @@ Completed the 13 web features in `feature_list.json` in the repository build ord
 
 - On commit `d475ad6`, all 17 Python tests passed in GitHub Actions, including the PostgreSQL integration test, and the 4 JavaScript tests and production build passed.
 - Browser setup then failed because `ubuntu-latest` resolved to Ubuntu 26.04, which the pinned Playwright 1.58.0 does not support for `install --with-deps`.
-- Pinned the verification job to `ubuntu-24.04`, the supported runner for the current Playwright version. Local browser acceptance still passes; the new main-branch run must confirm CI browser installation and acceptance.
+- Pinned the verification job to `ubuntu-24.04`, the supported runner for the current Playwright version. CI later confirmed browser installation on `ubuntu-24.04`; run `47370892342` then exposed a cleanup hang after browser acceptance itself passed.
 
 ## Browser acceptance timeout follow-up · 2026-12-04
 
 - GitHub Actions on `d1e2284` passed `./init.sh` with all 17 Python tests against PostgreSQL 16, all 4 JavaScript tests, and the production build. Chromium installation succeeded; the browser acceptance step remained active for more than nine minutes, while GitHub did not expose logs until the job completes.
 - The same full browser suite passes locally. Bounded the exported-PDF validation and service-worker readiness wait, and set a 10-minute limit on the browser acceptance workflow step.
-- Added the successful PostgreSQL 16 CI run to API feature evidence. Next: commit and push these harness limits, then inspect the new run for a completion or a specific browser failure.
+- Added the successful PostgreSQL 16 CI run to API feature evidence. Pushed the wait limits as `36c59d9`; the resulting run printed browser-suite success but timed out during process cleanup, which was fixed in the follow-up below.
 
 ## Browser harness cleanup follow-up · 2026-12-04
 
 - GitHub Actions run `47370892342` on `36c59d9` showed the browser suite printing its success message after about 11 seconds, then timing out ten minutes later. The stall was in `scripts/run-browser-acceptance.py` cleanup: Vite was launched through the `npm` wrapper, and its child process kept the wrapper's output pipe open after the wrapper was terminated.
 - Changed the harness to start each server in its own process group, terminate the whole group with bounded waits, and launch Vite's CLI directly through Node. The local command `/Users/thethtun/Downloads/my_books/venv/bin/python scripts/run-browser-acceptance.py` now exits 0 after printing the acceptance success message.
-- Next: commit and push this cleanup fix, then verify the replacement main-branch run completes successfully and record the run here and in `feature_list.json`.
+- Pushed as `dbb55c3`. GitHub Actions run `47373819800` completed successfully: all 17 Python tests passed against PostgreSQL 16 with zero skips; all 4 JavaScript tests, production build, Chromium install and browser acceptance passed.
+- The Pages workflow run `47373818893` was skipped by the configured `APPAMADA_API_ORIGIN` deployment gate. The app is ready for publishing once the API origin and managed database deployment are configured.
