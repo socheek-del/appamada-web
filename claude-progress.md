@@ -45,3 +45,9 @@ Completed the 13 web features in `feature_list.json` in the repository build ord
 - Replaced that collation with portable `LOWER(title)` ordering. After the fix, `./init.sh` passed locally (17 Python tests: 16 passed and 1 PostgreSQL integration skip, plus 4 JavaScript tests and production build) and `/Users/thethtun/Downloads/my_books/venv/bin/python scripts/run-browser-acceptance.py` passed.
 - The Pages workflow was skipped because the repository variable `APPAMADA_API_ORIGIN` is unset. The client is ready to publish once a public API origin and managed database deployment are configured.
 - Next: commit and push the PostgreSQL fix, then inspect the new verification run and update this record with its result.
+
+## CI runner compatibility · 2026-12-04
+
+- On commit `d475ad6`, all 17 Python tests passed in GitHub Actions, including the PostgreSQL integration test, and the 4 JavaScript tests and production build passed.
+- Browser setup then failed because `ubuntu-latest` resolved to Ubuntu 26.04, which the pinned Playwright 1.58.0 does not support for `install --with-deps`.
+- Pinned the verification job to `ubuntu-24.04`, the supported runner for the current Playwright version. Local browser acceptance still passes; the new main-branch run must confirm CI browser installation and acceptance.
