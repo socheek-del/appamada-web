@@ -1,9 +1,7 @@
-# Design research
+# Book list and reader
 
-## Library browsing
+The first screen is titled Books. Each row starts with the full book title, followed by author and language when known. Place View and Download beside the record on wide screens and below the metadata on narrow screens. Let long Myanmar titles wrap. Give repeated actions accessible names that include the title. Preserve the scroll position on return.
 
-- **Question:** How can a reader scan a growing catalogue and reach a title quickly?
-- **Reference:** [YouTube Podcasts library screen on Mobbin](https://mobbin.com/screens/233d3b93-347f-49b0-9a03-89a266348b52?utm_source=chatgpt&utm_medium=ai-assistant&utm_source_platform=mcp)
-- **Observed pattern:** A persistent navigation rail, a prominent search field, and a content area organized into clearly named groups make a large library easier to scan.
-- **Appamāda decision:** Keep Browse, Search, and the device-local Library one action away; put topic, teacher, and format discovery on the browse page; use compact result rows when comparing several titles. On phones, replace the rail with a bottom navigation bar.
-- **Scope:** This is a structural reference for navigation and catalogue scanning. Appamāda uses its own palette, typography, content model, and visual treatment. The Mobbin search also returned several unrelated app screens, so no additional visual pattern was treated as evidence.
+For a multi-part book, show the part labels before the reader chooses a file. Inside the reader, give the page most of the window. Keep back, current page, zoom and Download reachable by keyboard and assistive technology. Present loading, retry and offline availability beside the affected book or page.
+
+Review three actual states on a narrow phone and a desktop window: a long-title list, a scanned page at increased zoom, and an offline list with one cached book. Use the same interaction labels in all three clients.

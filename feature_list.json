@@ -1,0 +1,47 @@
+[
+  {
+    "id": "index",
+    "category": "functional",
+    "description": "Index the full PDF source",
+    "steps": [
+      "Repeat and resume a crawl, compare identities, reconcile candidates and publish coverage."
+    ],
+    "passes": false
+  },
+  {
+    "id": "api",
+    "category": "functional",
+    "description": "Serve catalog pages and PDF revisions",
+    "steps": [
+      "Page across a refresh, fetch a byte range and handle a withdrawn book."
+    ],
+    "passes": false
+  },
+  {
+    "id": "list",
+    "category": "functional",
+    "description": "Browse API books",
+    "steps": [
+      "Load two pages and return from a long-title book with list position intact."
+    ],
+    "passes": false
+  },
+  {
+    "id": "reader",
+    "category": "functional",
+    "description": "Read and cache a PDF",
+    "steps": [
+      "Open scanned and text PDFs, zoom, restart offline and reopen the completed revision."
+    ],
+    "passes": false
+  },
+  {
+    "id": "export",
+    "category": "functional",
+    "description": "Save a user-owned copy",
+    "steps": [
+      "Cancel once, export successfully, evict the cache and open the exported PDF."
+    ],
+    "passes": false
+  }
+]
