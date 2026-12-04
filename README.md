@@ -9,3 +9,5 @@ Build custom reader controls around [Mozilla PDF.js](https://mozilla.github.io/p
 Run ./init.sh to verify the blueprint baseline. Add the indexer build and tests to CI with its first implementation. Follow [the build order](IMPLEMENTATION.md).
 
 Open Settings from Books or the reader to choose System, Light or Dark appearance and System, English or မြန်မာ interface language. Apply preferences immediately and persist them locally for offline use.
+
+Use the [shared visual and typography guide](DESIGN-RESEARCH.md) for native controls, monochrome themes and scalable English and Burmese text.

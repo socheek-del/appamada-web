@@ -48,9 +48,11 @@ Offer direct page entry for every PDF and a contents menu when an embedded outli
 
 Provide a Settings control on Books and in the reader toolbar. Both preferences default to System, take effect immediately and persist on the device or browser profile. Returning from Settings restores the list position or the open book, page and zoom.
 
-**Appearance.** Offer System, Light and Dark. System follows live device appearance changes. Use warm white surfaces and dark ink in Light, charcoal surfaces and light text in Dark, and one restrained accent for actions. Keep text, focus rings and selected controls legible in both. Theme the reader toolbar and surrounding canvas. Render the PDF in its original colors, including scans.
+**Appearance.** Offer System, Light and Dark. System follows live device appearance changes. Use white surfaces with near-black text in Light and near-black surfaces with off-white text in Dark. Use an inverse monochrome fill for the primary action and neutral grays for secondary text and dividers. Keep text, focus rings and selected controls legible in both. Theme the reader toolbar and surrounding canvas. Render the PDF in its original colors, including scans.
 
 **Language.** Offer System, English and မြန်မာ. Display the two language names in their own scripts in either locale. System uses the first supported language in the device or browser preference order, with English as fallback. Bundle both translations for offline switching, including actions, empty states, transfer errors and accessibility labels. Keep original book titles, author names and PDF text in their source language. The interface language applies across the full catalog.
+
+Use the [shared visual and typography guide](DESIGN-RESEARCH.md) for native controls, text scaling and motion on each platform.
 
 ## Reader and file ownership
 

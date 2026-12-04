@@ -114,5 +114,15 @@
       "Verify the received report identifies the book, asset, revision and issue. Simulate a failed submission and verify the form offers retry without showing success."
     ],
     "passes": false
+  },
+  {
+    "id": "native-design",
+    "category": "design",
+    "description": "Use native controls and scalable monochrome typography",
+    "steps": [
+      "Review Books, reader controls and Settings in both themes. Check native navigation, visible focus, text hierarchy and reduced-motion behavior.",
+      "At 200% browser zoom, verify a long Burmese title and its marks display fully, actions remain reachable and PDF zoom is independent of interface text size."
+    ],
+    "passes": false
   }
 ]
