@@ -1,6 +1,6 @@
 # Appamāda book library
 
-A reader opens Appamāda, finds a Burmese or English book in a list, and chooses View or Download. Dhamma Download supplies the books. Appamāda maintains the catalog and serves it to the web, iOS and Android clients through one API. This document defines the replacement product. The checked-in apps are earlier prototypes.
+A reader opens Appamāda, finds a Burmese or English book in a list, and chooses View or Download. Dhamma Download supplies the books. Appamāda maintains the catalog and serves it to the web, iOS and Android clients through one API. This document defines the replacement product. The repositories start from this blueprint.
 
 ## Ownership and data flow
 
