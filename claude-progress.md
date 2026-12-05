@@ -1,5 +1,7 @@
 # Session record
 
+2026-12-05 · Playback no longer waits behind the crawl. The indexer starts every probe at once, and a playback request queued behind them and timed out. Playback now takes the next free slot ahead of queued crawl requests (commit b7d0bbe). After the restart at 08:42 UTC, the audio index published generation 1 at 08:53:14 UTC (29050 links, 414 pages, 0 failed), and a ranged MP3 request returns 206 with the correct Content-Range. Log: data/logs/local-server-7.log.
+
 2026-12-05 · Audio is basics only. The audio index stores each MP3 link with its title, artist, language, source page and a revision from the canonical URL, and never requests the file during indexing. `/v1/audio` relays the origin's Range answers instead of checking them. Fixture acceptance and tests pass, and the LAN server restarted at 08:25 UTC on this code. Audio publishes after its listing crawl.
 
 2026-12-05 · Replaced the download-based indexer with URL identity and byte-range probes, then ran a full real-site scan. Run 4 published generation 1 with 2439 books and a reconciled candidate count. Run 5 (conditional rescan) left all 2439 books unchanged, and an interrupted scan left the published generation intact. Index and api pass.
@@ -56,6 +58,15 @@ History of real-site runs (logs in data/logs/):
 - The books crawl still follows the audio navigation pages (AudioInEnglish.htm and AudioInMyanmar.htm), which the ebook seeds link to. Run 4 reached 227 PDF links through 107 audio-related pages, so excluding them would drop real books. No crawl change.
 - The audio crawl likewise follows ebook pages to find artist listings.
 
+### Playback queue (this session)
+
+- Cause: `crawl.ts` starts every candidate's `probe()` in one `Promise.all`, and each probe waits for a slot in the fetcher's FIFO gate. A playback request in that queue waited behind all of them, so a ranged audio request hung past 90 seconds during the books rescan.
+- Fix: the gate has an urgent lane, and `openFile` (playback and download) takes the next free slot ahead of queued crawl requests. Per-host pacing is unchanged.
+- Test: `fetcher.test.ts` "starts a playback request before crawl requests that are already waiting for a slot". It failed before the fix (`/p1.htm` ran before `talk.mp3`) and passes after.
+- `npm test`: 68 passed, 0 failed. `npm run typecheck`: exit 0.
+- Live, during the books rescan: `/v1/books/…/content` returned 200 in 2.04 s and 2.21 s.
+- Live audio, after the audio publish at 08:53:14 UTC: `Range: bytes=0-99` returned 206, `Content-Range: bytes 0-99/3655114`, `audio/mpeg`. `Range: bytes=1000000-1000099` returned 206 with 100 bytes. A full GET returned 200, `audio/mpeg`, 3,655,114 bytes in 3.5 s.
+
 ### Audio basics only (this session)
 
 - The audio index stores each MP3 link with its title, artist, language, source page and a revision derived from the canonical URL. Indexing never requests the MP3 files. `/v1/audio` relays the origin's Range answers (206, or a full 200 when the origin ignores the range). An origin 416 becomes 410 `source_unavailable`. The length check and the 416 computation are gone.
@@ -86,8 +97,8 @@ History of real-site runs (logs in data/logs/):
 
 - Local server running with `npm run local`: http://192.168.1.106:8080 and https://192.168.1.106:8443 on the LAN; http://127.0.0.1:8080 and https://127.0.0.1:8443 on this Mac.
 - CA certificate for other devices: http://192.168.1.106:8080/tls/ca.crt. Install it on each device before the HTTPS address is trusted. The LAN IP is part of the certificate, so a different IP needs new certificates.
-- Books: catalog generation 2 (2439 books). Its next rescan is due around 08:02 UTC, six hours after its 02:02 UTC publish.
-- Audio: no published generation yet. The initial scan started at 08:26 UTC on the basics-only code. Each catalog rescans every 6 hours after it publishes. Log: data/logs/local-server-6.log.
+- Books: catalog generation 2 (2439 books) is served. A rescan started at 08:42:45 UTC on restart. Check data/logs/local-server-7.log for its result.
+- Audio: generation 1 published at 08:53:14 UTC (29050 links from 414 pages, 0 failed). Each catalog rescans every 6 hours after it publishes. Log: data/logs/local-server-7.log.
 
 ## Known issues
 
@@ -107,8 +118,9 @@ History of real-site runs (logs in data/logs/):
 - Audio is streamed only. It is not kept for offline use, so Play needs a connection.
 - Audio has no content check. A file that changes at the origin is served as it now is, and its revision does not change. Audio scans read listing and artist pages only.
 - WMA and MP4 links are not indexed. The earlier scan skipped 1506 WMA and 16235 MP4 links.
-- The LAN server runs as a background task with a time limit (30 minutes by default, 2 hours at most). A longer audio scan is abandoned when the limit is reached, so it must run under a process the user controls (for example tmux or launchd) to finish.
-- The real-site audio scan is running and unverified. It publishes only after its full crawl, and `/v1/audio` answers 503 until then. A transient failure on any audio listing page blocks publication until a clean scan.
+- The LAN server runs as a background task with a time limit (30 minutes by default, 2 hours at most). The current server (task bze570yr3) started at 08:42 UTC with the 2-hour limit, so it stops at about 10:42 UTC unless it runs under a process the user controls (for example tmux or launchd).
+- The Firestore emulator exports only on exit, and the shutdown at 08:42:26 UTC wrote no export (data/firestore/firestore_export is from 06:59 UTC). Anything published since the last export, including the 08:36 audio publish, is lost on restart, and the index has to run again. Not fixed. Options: export through the emulator before stopping, or make SIGINT reach the Java emulator process.
+- A transient failure on any audio listing page blocks audio publication until a clean scan. The first audio generation took about 10 minutes after restart.
 - The audio list is flat, sorted by title. Grouping by artist is not built.
 - The export status message from a download stays visible over the reader and player until dismissed.
 
