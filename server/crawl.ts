@@ -1,6 +1,6 @@
-import type { Fetcher, Outcome, Validators } from "./fetcher";
+import type { Fetcher, Outcome } from "./fetcher";
 import { extractAnchors } from "./html";
-import type { AssetEntry, Observation } from "./model";
+import { type BookRecord, type FileFacts, type Observation, revisionFor } from "./model";
 import {
   type Language,
   type SourceConfig,
@@ -58,11 +58,7 @@ export interface Issue {
 export interface CrawlOptions {
   source: SourceConfig;
   fetcher: Fetcher;
-  assets: {
-    get(url: string): Promise<AssetEntry | null>;
-    put(entry: AssetEntry): Promise<void>;
-  };
-  checkedAt: string;
+  previous: ReadonlyMap<string, BookRecord>;
 }
 
 export interface CrawlResult {
@@ -146,7 +142,7 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
       }
     } else if (outcome.kind === "open") {
       await outcome.response.body?.cancel();
-    } else if (outcome.kind === "pdf") {
+    } else if (outcome.kind === "document") {
       documentLinks++;
       pageDocumentLinks++;
       addCandidate(candidates, canonicalize(outcome.url, source), { page: item.key, label: "", context: item.context });
@@ -194,7 +190,7 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
 }
 
 function pageStatus(outcome: Outcome): PageVisit["status"] {
-  if (outcome.kind === "html" || outcome.kind === "pdf" || outcome.kind === "open") return "ok";
+  if (outcome.kind === "html" || outcome.kind === "document" || outcome.kind === "open") return "ok";
   if (outcome.kind === "gone") return "gone";
   if (outcome.kind === "unsupported") return "unsupported";
   return "failed";
@@ -237,23 +233,19 @@ interface ResolvedCandidate {
 }
 
 async function resolveCandidate(candidate: Candidate, options: CrawlOptions): Promise<ResolvedCandidate> {
-  const cached = await options.assets.get(candidate.key);
-  const validators: Validators | null = cached ? { etag: cached.etag, lastModified: cached.lastModified } : null;
-  const outcome = await options.fetcher.asset(candidate.url, validators);
+  const before = options.previous.get(candidate.key);
+  const outcome = await options.fetcher.probe(candidate.url, before?.validators ?? null);
 
   if (outcome.kind === "pdf") {
-    await options.assets.put({
-      url: candidate.key,
-      etag: outcome.validators.etag,
-      lastModified: outcome.validators.lastModified,
-      digest: outcome.digest,
+    const file: FileFacts = {
+      revision: revisionFor(outcome.fingerprint),
       byteLength: outcome.byteLength,
-      checkedAt: options.checkedAt,
-    });
-    return { observation: observationFor(candidate, outcome.digest, outcome.byteLength), transient: false };
+      validators: outcome.validators,
+    };
+    return { observation: observationFor(candidate, file), transient: false };
   }
   if (outcome.kind === "notModified") {
-    if (cached) return { observation: observationFor(candidate, cached.digest, cached.byteLength), transient: false };
+    if (before) return { observation: observationFor(candidate, before), transient: false };
     return { issue: { kind: "failure", url: candidate.key, page: null, reason: "unexpected 304 without cache" }, transient: true };
   }
   if (outcome.kind === "gone") {
@@ -274,15 +266,16 @@ async function resolveCandidate(candidate: Candidate, options: CrawlOptions): Pr
   return { issue: { kind: "unresolved", url: candidate.key, page: candidate.refs[0].page, reason }, transient: false };
 }
 
-function observationFor(candidate: Candidate, digest: string, byteLength: number): Observation {
+function observationFor(candidate: Candidate, file: FileFacts): Observation {
   const labels = unique(candidate.refs.map((ref) => ref.label.replace(/\s+/g, " ").trim()).filter(Boolean));
   const title = labels.sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0))[0]
     ?? displayFilename(candidate.url.pathname).replace(/\s+/g, " ").trim();
   const first = candidate.refs[0];
   return {
     url: candidate.key,
-    digest,
-    byteLength,
+    revision: file.revision,
+    byteLength: file.byteLength,
+    validators: file.validators,
     title: title.normalize("NFC"),
     author: candidate.refs.map((ref) => ref.context.author).find((author): author is string => Boolean(author)) ?? null,
     language: first.context.language,

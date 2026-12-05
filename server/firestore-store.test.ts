@@ -11,7 +11,7 @@ import { fetcherFor, withCatalogSite } from "./testing/catalog-fixture";
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST;
 
 async function clear(db: Firestore): Promise<void> {
-  for (const name of ["generations", "catalog", "assets"]) await db.recursiveDelete(db.collection(name));
+  for (const name of ["generations", "catalog"]) await db.recursiveDelete(db.collection(name));
 }
 
 async function listAll(store: CatalogStore, generation: number, pageSize: number): Promise<BookRecord[]> {
@@ -42,7 +42,7 @@ describe("FirestoreStore against the emulator", { skip: EMULATOR ? false : "run 
       assert.equal(meta?.generation, 1);
       const fromFirestore = await listAll(firestore, 1, 2);
       const fromMemory = await listAll(memory, 1, 2);
-      assert.equal(fromFirestore.length, 6);
+      assert.equal(fromFirestore.length, 7);
       assert.deepEqual(
         fromFirestore.map((book) => book.id),
         fromMemory.map((book) => book.id),
@@ -93,18 +93,5 @@ describe("FirestoreStore against the emulator", { skip: EMULATOR ? false : "run 
       assert.equal((await firestore.readGeneration(3)).length, records.length);
       await db.terminate();
     });
-  });
-
-  it("round-trips asset validators by URL", async () => {
-    const db = new Firestore({ projectId: "appamada-local" });
-    await clear(db);
-    const firestore = new FirestoreStore(db);
-    const url = "https://dhammadownload.com/File/a.pdf";
-    assert.equal(await firestore.getAsset(url), null);
-    await firestore.putAsset({ url, etag: '"abc"', lastModified: null, digest: "d".repeat(64), byteLength: 9, checkedAt: "2026-01-01T00:00:00.000Z" });
-    const entry = await firestore.getAsset(url);
-    assert.equal(entry?.etag, '"abc"');
-    assert.equal(entry?.byteLength, 9);
-    await db.terminate();
   });
 });

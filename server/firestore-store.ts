@@ -1,5 +1,5 @@
 import { FieldPath, Firestore } from "@google-cloud/firestore";
-import { type AssetEntry, type BookRecord, sha256Hex, sortKeyFor } from "./model";
+import { type BookRecord, sortKeyFor } from "./model";
 import { type CatalogMeta, type CatalogStore, type PageAnchor, isListedRecord } from "./store";
 
 const BATCH_LIMIT = 400;
@@ -57,29 +57,12 @@ export class FirestoreStore implements CatalogStore {
     return snapshot.exists ? toRecord(snapshot.data()!) : null;
   }
 
-  async getAsset(url: string): Promise<AssetEntry | null> {
-    const snapshot = await this.assets().doc(assetId(url)).get();
-    return snapshot.exists ? (snapshot.data() as AssetEntry) : null;
-  }
-
-  async putAsset(entry: AssetEntry): Promise<void> {
-    await this.assets().doc(assetId(entry.url)).set(entry);
-  }
-
   private books(generation: number) {
     return this.db.collection(`generations/${generation}/books`);
-  }
-
-  private assets() {
-    return this.db.collection("assets");
   }
 }
 
 function toRecord(data: Record<string, unknown>): BookRecord {
   const { sortKey: _sortKey, ...record } = data;
   return record as unknown as BookRecord;
-}
-
-function assetId(url: string): string {
-  return sha256Hex(url);
 }

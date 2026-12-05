@@ -1,7 +1,8 @@
 import { Firestore } from "@google-cloud/firestore";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { Fetcher, type Outcome, type Validators } from "../server/fetcher";
+import { Fetcher, type Outcome } from "../server/fetcher";
+import type { Validators } from "../server/model";
 import { runIndex } from "../server/indexer";
 import { FirestoreStore } from "../server/firestore-store";
 import { DHAMMA_SOURCE } from "../server/sources";
@@ -21,8 +22,8 @@ class LoggingFetcher extends Fetcher {
     return this.logged("page", url, () => super.page(url));
   }
 
-  override asset(url: URL, validators: Validators | null): Promise<Outcome> {
-    return this.logged("asset", url, () => super.asset(url, validators));
+  override probe(url: URL, validators: Validators | null): Promise<Outcome> {
+    return this.logged("probe", url, () => super.probe(url, validators));
   }
 
   private async logged(kind: string, url: URL, run: () => Promise<Outcome>): Promise<Outcome> {

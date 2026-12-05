@@ -1,4 +1,4 @@
-import { type AssetEntry, type BookRecord, sortKeyFor } from "./model";
+import { type BookRecord, sortKeyFor } from "./model";
 
 export interface CatalogMeta {
   generation: number;
@@ -22,8 +22,6 @@ export interface CatalogStore {
   retainFrom(generation: number): Promise<void>;
   listPage(generation: number, after: PageAnchor | null, limit: number): Promise<BookRecord[]>;
   getBook(generation: number, id: string): Promise<BookRecord | null>;
-  getAsset(url: string): Promise<AssetEntry | null>;
-  putAsset(entry: AssetEntry): Promise<void>;
 }
 
 export function isListedRecord(record: Pick<BookRecord, "availability">): boolean {
@@ -39,7 +37,6 @@ export function compareKeys(a: PageAnchor, b: PageAnchor): number {
 export class MemoryStore implements CatalogStore {
   private meta: CatalogMeta | null = null;
   private readonly generations = new Map<number, Map<string, BookRecord>>();
-  private readonly assets = new Map<string, AssetEntry>();
 
   async currentMeta(): Promise<CatalogMeta | null> {
     return this.meta ? { ...this.meta } : null;
@@ -82,14 +79,5 @@ export class MemoryStore implements CatalogStore {
   async getBook(generation: number, id: string): Promise<BookRecord | null> {
     const record = this.generations.get(generation)?.get(id);
     return record ? structuredClone(record) : null;
-  }
-
-  async getAsset(url: string): Promise<AssetEntry | null> {
-    const entry = this.assets.get(url);
-    return entry ? { ...entry } : null;
-  }
-
-  async putAsset(entry: AssetEntry): Promise<void> {
-    this.assets.set(entry.url, { ...entry });
   }
 }

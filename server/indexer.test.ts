@@ -14,13 +14,13 @@ function indexOnce(store: MemoryStore, source: SourceConfig, reportDir: string |
 }
 
 function byUrlSuffix(books: BookRecord[], suffix: string): BookRecord {
-  const found = books.find((book) => book.canonicalUrl.endsWith(suffix) || book.aliases.some((alias) => alias.endsWith(suffix)));
+  const found = books.find((book) => book.canonicalUrl.endsWith(suffix));
   assert.ok(found, `no book for ${suffix}`);
   return found;
 }
 
 describe("runIndex first scan", () => {
-  it("publishes one book per distinct PDF with metadata from the page that lists it", async () => {
+  it("publishes one book per distinct PDF URL with metadata from the page that lists it", async () => {
     await withCatalogSite(async (site) => {
       const source = site.source();
       const store = new MemoryStore();
@@ -29,12 +29,10 @@ describe("runIndex first scan", () => {
       assert.equal(result.generation, 1);
 
       const books = await store.readGeneration(1);
-      assert.equal(books.length, 6);
+      assert.equal(books.length, 7);
 
-      const shared = byUrlSuffix(books, "/File/one.pdf");
-      assert.equal(shared.title, "The Dhamma & Path");
-      assert.equal(shared.aliases.length, 2);
-      assert.ok(shared.aliases.some((alias) => alias.endsWith("/File/dup-of-one.pdf")));
+      const one = byUrlSuffix(books, "/File/one.pdf");
+      assert.equal(one.title, "The Dhamma & Path");
 
       const sample = byUrlSuffix(books, "/File/Sample%20Book.pdf");
       assert.equal(sample.title, "Sample & Book");
@@ -50,6 +48,18 @@ describe("runIndex first scan", () => {
 
       const extensionless = byUrlSuffix(books, "/File/extless");
       assert.equal(extensionless.title, "Extensionless");
+    });
+  });
+
+  it("keeps identical content at different URLs as separate books", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      await indexOnce(store, site.source());
+      const books = await store.readGeneration(1);
+      const one = byUrlSuffix(books, "/File/one.pdf");
+      const duplicate = byUrlSuffix(books, "/File/dup-of-one.pdf");
+      assert.notEqual(duplicate.id, one.id);
+      assert.equal(duplicate.title, "The Dhamma & Path");
     });
   });
 
@@ -78,7 +88,7 @@ describe("runIndex first scan", () => {
       const latest = JSON.parse(await readFile(join(reportDir, "latest.json"), "utf8"));
       assert.equal(latest.status, "published");
       assert.equal(latest.generation, 1);
-      assert.equal(latest.books.created, 6);
+      assert.equal(latest.books.created, 7);
     });
   });
 });
@@ -95,7 +105,7 @@ describe("runIndex rescans", () => {
       const second = await indexOnce(store, source);
       const oneHit = site.hits.find((hit) => hit.path === "/File/one.pdf");
       assert.equal(oneHit?.ifNoneMatch, '"one-1"');
-      assert.equal(second.report.books.unchanged, 6);
+      assert.equal(second.report.books.unchanged, 7);
       assert.equal(second.report.books.created, 0);
 
       const after = (await store.readGeneration(2)).map((book) => book.id).sort();
@@ -157,7 +167,7 @@ describe("runIndex publication safety", () => {
       assert.equal(failed.published, false);
       assert.equal(failed.report.status, "partial");
       assert.equal((await store.currentMeta())?.generation, 1);
-      assert.equal((await store.listPage(1, null, 100)).length, 6);
+      assert.equal((await store.listPage(1, null, 100)).length, 7);
 
       site.set("/File/one.pdf", pdfRoute("one", '"one-1"'));
       const recovered = await indexOnce(store, source);

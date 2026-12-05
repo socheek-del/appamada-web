@@ -1,15 +1,12 @@
 import { createHash } from "node:crypto";
 import { decodeBody } from "./html";
+import type { Validators } from "./model";
 import { type SourceConfig, isAllowedHost } from "./sources";
-
-export interface Validators {
-  etag: string | null;
-  lastModified: string | null;
-}
 
 export type Outcome =
   | { kind: "html"; url: URL; html: string }
-  | { kind: "pdf"; url: URL; digest: string; byteLength: number; validators: Validators }
+  | { kind: "document"; url: URL }
+  | { kind: "pdf"; url: URL; fingerprint: string; byteLength: number; validators: Validators }
   | { kind: "open"; url: URL; response: Response }
   | { kind: "notModified"; url: URL }
   | { kind: "unsupported"; url: URL; reason: string }
@@ -29,8 +26,15 @@ export interface FetcherOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const PDF_HEAD_BYTES = 1024;
-const PDF_TAIL_BYTES = 1024;
+interface Slice {
+  kind: "slice";
+  url: URL;
+  bytes: Buffer;
+  total: number;
+  validators: Validators;
+}
+
+const PROBE_BYTES = 1024;
 const MAX_RETRY_AFTER_MS = 120_000;
 const PAGE_ACCEPT = "text/html,application/xhtml+xml,application/pdf;q=0.8,*/*;q=0.5";
 const ASSET_ACCEPT = "application/pdf,*/*;q=0.5";
@@ -94,13 +98,21 @@ export class Fetcher {
     });
   }
 
-  asset(url: URL, validators: Validators | null): Promise<Outcome> {
+  probe(url: URL, validators: Validators | null): Promise<Outcome> {
     return this.withRetries(url, async () => {
-      const headers: Record<string, string> = { accept: ASSET_ACCEPT };
-      if (validators?.etag) headers["if-none-match"] = validators.etag;
-      if (validators?.lastModified) headers["if-modified-since"] = validators.lastModified;
-      const response = await this.send(url, headers, this.assetTimeoutMs);
-      return this.readAsset(response, url);
+      const head = await this.fetchSlice(url, `bytes=0-${PROBE_BYTES - 1}`, conditionalHeaders(validators));
+      if (head.kind !== "slice") return head;
+      if (!head.bytes.includes("%PDF-")) return { kind: "unsupported", url: head.url, reason: "not a PDF" };
+      const tail = await this.fetchSlice(url, `bytes=-${PROBE_BYTES}`, {});
+      if (tail.kind !== "slice") return tail;
+      if (tail.total !== head.total) return failed(head.url, "file changed while probing", true);
+      if (!tail.bytes.includes("%%EOF")) return failed(head.url, "PDF has no end-of-file marker", false);
+      const fingerprint = createHash("sha256")
+        .update(`${head.total}\n${head.validators.etag ?? ""}\n${head.validators.lastModified ?? ""}\n`)
+        .update(head.bytes)
+        .update(tail.bytes)
+        .digest("hex");
+      return { kind: "pdf", url: head.url, fingerprint, byteLength: head.total, validators: head.validators };
     });
   }
 
@@ -176,7 +188,7 @@ export class Fetcher {
     }
     const bytes = await readBounded(response, this.maxPageBytes);
     if (!bytes) return failed(url, "page exceeds size limit", false);
-    if (isPdfBytes(bytes)) return pdfFromBytes(url, bytes, validatorsOf(response));
+    if (isPdfBytes(bytes)) return { kind: "document", url };
     const contentType = response.headers.get("content-type");
     if (contentType && !/text\/html|application\/xhtml\+xml|text\/plain/i.test(contentType)) {
       return { kind: "unsupported", url, reason: `not a page (${contentType})` };
@@ -184,16 +196,27 @@ export class Fetcher {
     return { kind: "html", url, html: decodeBody(bytes, contentType) };
   }
 
-  private async readAsset(response: Response, requested: URL): Promise<Outcome> {
-    const url = responseUrl(response, requested);
-    const failure = await this.failureFor(response, requested);
+  private async fetchSlice(url: URL, range: string, conditional: Record<string, string>): Promise<Slice | Outcome> {
+    const response = await this.send(url, { accept: ASSET_ACCEPT, range, ...conditional }, this.assetTimeoutMs);
+    const finalUrl = responseUrl(response, url);
+    const failure = await this.failureFor(response, url);
     if (failure) return failure;
     if (response.status === 304) {
       await discard(response);
-      return { kind: "notModified", url };
+      return { kind: "notModified", url: finalUrl };
     }
-    if (!response.body) return failed(url, "empty response", true);
-    return streamPdf(response, url);
+    if (response.status !== 206) {
+      await discard(response);
+      return failed(finalUrl, "server ignored the byte range request", false);
+    }
+    const total = totalFromContentRange(response.headers.get("content-range"));
+    if (total === null) {
+      await discard(response);
+      return failed(finalUrl, "missing Content-Range total", false);
+    }
+    const bytes = await readBounded(response, PROBE_BYTES);
+    if (!bytes) return failed(finalUrl, "range response exceeds requested bytes", false);
+    return { kind: "slice", url: finalUrl, bytes: Buffer.from(bytes), total, validators: validatorsOf(response) };
   }
 }
 
@@ -212,55 +235,20 @@ function validatorsOf(response: Response): Validators {
   };
 }
 
+function conditionalHeaders(validators: Validators | null): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (validators?.etag) headers["if-none-match"] = validators.etag;
+  if (validators?.lastModified) headers["if-modified-since"] = validators.lastModified;
+  return headers;
+}
+
+function totalFromContentRange(header: string | null): number | null {
+  const match = /^bytes \d+-\d+\/(\d+)$/.exec(header ?? "");
+  return match ? Number(match[1]) : null;
+}
+
 function isPdfBytes(bytes: Uint8Array): boolean {
-  return Buffer.from(bytes.subarray(0, PDF_HEAD_BYTES)).includes("%PDF-");
-}
-
-function pdfFromBytes(url: URL, bytes: Uint8Array, validators: Validators): Outcome {
-  if (!Buffer.from(bytes.subarray(-PDF_TAIL_BYTES)).includes("%%EOF")) {
-    return failed(url, "PDF has no end-of-file marker", false);
-  }
-  return {
-    kind: "pdf",
-    url,
-    digest: createHash("sha256").update(bytes).digest("hex"),
-    byteLength: bytes.byteLength,
-    validators,
-  };
-}
-
-async function streamPdf(response: Response, url: URL): Promise<Outcome> {
-  const reader = response.body!.getReader();
-  const hash = createHash("sha256");
-  let byteLength = 0;
-  let head = Buffer.alloc(0);
-  let tail = Buffer.alloc(0);
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
-      if (head.length < PDF_HEAD_BYTES) head = Buffer.concat([head, chunk]).subarray(0, PDF_HEAD_BYTES);
-      tail = Buffer.concat([tail, chunk]).subarray(-PDF_TAIL_BYTES);
-      hash.update(chunk);
-      byteLength += chunk.length;
-    }
-  } catch (error) {
-    return failed(url, `download interrupted: ${describe(error)}`, true);
-  }
-  const declared = response.headers.get("content-length");
-  if (declared !== null && Number(declared) !== byteLength) {
-    return failed(url, `truncated download: expected ${declared} bytes, received ${byteLength}`, true);
-  }
-  if (!head.includes("%PDF-")) return { kind: "unsupported", url, reason: "not a PDF" };
-  if (!tail.includes("%%EOF")) return failed(url, "PDF has no end-of-file marker", false);
-  return {
-    kind: "pdf",
-    url,
-    digest: hash.digest("hex"),
-    byteLength,
-    validators: validatorsOf(response),
-  };
+  return Buffer.from(bytes.subarray(0, PROBE_BYTES)).includes("%PDF-");
 }
 
 async function readBounded(response: Response, limit: number): Promise<Uint8Array | null> {

@@ -101,14 +101,35 @@ export class FixtureSite {
       res.writeHead(304, { ETag: route.etag }).end();
       return;
     }
-    const headers: Record<string, string> = {
+    const body = Buffer.from(route.body);
+    const common: Record<string, string> = {
       "Content-Type": route.contentType ?? "application/pdf",
-      "Content-Length": String(Buffer.byteLength(route.body)),
+      "Accept-Ranges": "bytes",
       ...(route.etag ? { ETag: route.etag } : {}),
       ...route.headers,
     };
-    res.writeHead(route.status ?? 200, headers).end(route.body);
+    const span = route.status === undefined ? byteSpan(req.headers.range, body.length) : null;
+    if (span) {
+      res
+        .writeHead(206, {
+          ...common,
+          "Content-Range": `bytes ${span.start}-${span.end}/${body.length}`,
+          "Content-Length": String(span.end - span.start + 1),
+        })
+        .end(body.subarray(span.start, span.end + 1));
+      return;
+    }
+    res.writeHead(route.status ?? 200, { ...common, "Content-Length": String(body.length) }).end(body);
   }
+}
+
+function byteSpan(header: string | undefined, length: number): { start: number; end: number } | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header ?? "");
+  if (!match) return null;
+  const [, first, last] = match;
+  if (first === "") return { start: Math.max(0, length - Number(last)), end: length - 1 };
+  const end = last === "" ? length - 1 : Math.min(Number(last), length - 1);
+  return { start: Number(first), end };
 }
 
 export function htmlPage(body: string): Route {

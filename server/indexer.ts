@@ -28,8 +28,6 @@ export interface IndexReport {
   uniquePdfUrls: number;
   duplicateLinkOccurrences: number;
   validatedPdfs: number;
-  uniqueDigests: number;
-  duplicateContentUrls: number;
   books: { listed: number; missing: number; withdrawn: number; created: number; revised: number; unchanged: number };
   sections: Array<{ section: string; pagesVisited: number; documentLinks: number; uniquePdfs: number }>;
   pages: CrawlResult["pages"];
@@ -58,8 +56,7 @@ export async function runIndex(options: IndexOptions): Promise<IndexResult> {
   const crawled = await crawl({
     source,
     fetcher,
-    assets: { get: (url) => store.getAsset(url), put: (entry) => store.putAsset(entry) },
-    checkedAt: generatedAt,
+    previous: new Map(previous.map((record) => [record.canonicalUrl, record])),
   });
   const records = reconcile(previous, crawled.observations, generatedAt);
   const published = crawled.complete;
@@ -113,7 +110,6 @@ interface BuildInput {
 function buildReport(input: BuildInput): IndexReport {
   const { crawled, records, previous } = input;
   const previousById = new Map(previous.map((record) => [record.id, record]));
-  const uniqueDigests = new Set(crawled.observations.map((observation) => observation.digest)).size;
   const counts = countAvailability(records);
   let created = 0;
   let revised = 0;
@@ -151,8 +147,6 @@ function buildReport(input: BuildInput): IndexReport {
     uniquePdfUrls: crawled.candidates,
     duplicateLinkOccurrences: crawled.documentLinks - crawled.candidates,
     validatedPdfs: crawled.observations.length,
-    uniqueDigests,
-    duplicateContentUrls: crawled.observations.length - uniqueDigests,
     books: { listed: counts.listed, missing, withdrawn: counts.withdrawn, created, revised, unchanged },
     sections,
     pages: crawled.pages,
