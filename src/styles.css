@@ -304,6 +304,27 @@ html.reader-open body {
   width: min(260px, 80%);
 }
 
+.player-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.player-meta {
+  margin: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.player-audio {
+  width: min(100%, 560px);
+}
+
 .page-frame {
   display: flex;
   justify-content: center;

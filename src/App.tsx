@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BooksView } from "./components/BooksView";
 import { errorKeyFor } from "./components/errors";
+import { Player } from "./components/Player";
 import { Reader } from "./components/Reader";
 import { Settings } from "./components/Settings";
-import { isAbort, exportPdf, FileError, pdfFileName, saveToDevice } from "./library/pdf-files";
+import { isAbort, exportFile, FileError, fileNameFor, saveToDevice } from "./library/book-files";
 import { usePreferences } from "./preferences";
 import type { BookItem } from "./types";
 
-type Route = { name: "books" } | { name: "reader"; id: string; item: BookItem | null };
+type Route =
+  | { name: "books" }
+  | { name: "reader"; id: string; item: BookItem | null }
+  | { name: "player"; id: string; item: BookItem | null };
 
 interface ExportState {
   item: BookItem;
@@ -17,11 +21,13 @@ interface ExportState {
   reason: string;
 }
 
-const READ_PATTERN = /^#\/read\/(.+)$/;
+const OVERLAY_PATTERN = /^#\/(read|listen)\/(.+)$/;
 
 function routeFromLocation(): Route {
-  const match = READ_PATTERN.exec(window.location.hash);
-  return match ? { name: "reader", id: decodeURIComponent(match[1]), item: null } : { name: "books" };
+  const match = OVERLAY_PATTERN.exec(window.location.hash);
+  if (!match) return { name: "books" };
+  const id = decodeURIComponent(match[2]);
+  return match[1] === "listen" ? { name: "player", id, item: null } : { name: "reader", id, item: null };
 }
 
 export default function App() {
@@ -40,7 +46,7 @@ export default function App() {
   }, []);
 
   useLayoutEffect(() => {
-    document.documentElement.classList.toggle("reader-open", route.name === "reader");
+    document.documentElement.classList.toggle("reader-open", route.name !== "books");
     if (route.name === "books") {
       window.scrollTo(0, savedScroll.current);
       returnFocus.current?.focus();
@@ -50,12 +56,13 @@ export default function App() {
   const openBook = useCallback((item: BookItem) => {
     savedScroll.current = window.scrollY;
     returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    history.pushState({ reader: item.id }, "", `#/read/${encodeURIComponent(item.id)}`);
-    setRoute({ name: "reader", id: item.id, item });
+    const audio = item.kind === "audio";
+    history.pushState({ overlay: item.id }, "", `#/${audio ? "listen" : "read"}/${encodeURIComponent(item.id)}`);
+    setRoute(audio ? { name: "player", id: item.id, item } : { name: "reader", id: item.id, item });
   }, []);
 
-  const closeReader = useCallback(() => {
-    if (history.state?.reader) {
+  const closeOverlay = useCallback(() => {
+    if (history.state?.overlay) {
       history.back();
       return;
     }
@@ -71,7 +78,7 @@ export default function App() {
       setExported({ item, status: "downloading", percent: null, savedName: "", reason: "" });
 
       (async () => {
-        const blob = await exportPdf(item, {
+        const blob = await exportFile(item, {
           signal: controller.signal,
           onProgress: ({ received, total }) => {
             if (!total || controller.signal.aborted) return;
@@ -80,9 +87,9 @@ export default function App() {
           },
         });
         if (controller.signal.aborted) return;
-        const name = pdfFileName(item.title);
+        const name = fileNameFor(item.title, item.kind);
         setExported((previous) => (previous?.item.id === item.id ? { ...previous, status: "saving" } : previous));
-        const result = await saveToDevice(blob, name);
+        const result = await saveToDevice(blob, name, item.kind);
         if (controller.signal.aborted) return;
         setExported((previous) =>
           previous?.item.id === item.id
@@ -107,11 +114,11 @@ export default function App() {
     setExported((previous) => (previous ? { ...previous, status: "cancelled" } : previous));
   }, []);
 
-  const readerOpen = route.name === "reader";
+  const overlayOpen = route.name !== "books";
 
   return (
     <>
-      <div className="app" inert={readerOpen}>
+      <div className="app" inert={overlayOpen}>
         <header className="app-bar">
           <p className="app-name">{t("appName")}</p>
           <button className="btn" type="button" onClick={() => setSettingsOpen(true)}>
@@ -120,7 +127,7 @@ export default function App() {
         </header>
         <main className="content">
           <h1 className="page-title">{t("books")}</h1>
-          <BooksView onView={openBook} onDownload={startExport} />
+          <BooksView onOpen={openBook} onDownload={startExport} />
         </main>
       </div>
 
@@ -129,9 +136,13 @@ export default function App() {
           key={route.id}
           id={route.id}
           item={route.item}
-          onClose={closeReader}
+          onClose={closeOverlay}
           onSettings={() => setSettingsOpen(true)}
         />
+      )}
+
+      {route.name === "player" && (
+        <Player key={route.id} id={route.id} item={route.item} onClose={closeOverlay} onDownload={startExport} />
       )}
 
       {exported && <ExportStatus state={exported} onCancel={cancelExport} onDismiss={() => setExported(null)} />}

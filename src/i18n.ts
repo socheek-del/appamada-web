@@ -54,7 +54,13 @@ const en = {
   errorUnavailable: "The source is temporarily unavailable. Try again later.",
   errorOffline: "You're offline.",
   errorInvalidPdf: "The file is not a readable PDF.",
+  errorInvalidAudio: "The file is not a readable audio file.",
   errorGeneric: "Something went wrong.",
+  play: "Play",
+  playBook: "Play {title}",
+  audioKind: "Audio",
+  listeningTo: "Listening to {title}",
+  playbackFailed: "This audio could not be played.",
 };
 
 export type MessageKey = keyof typeof en;
@@ -108,7 +114,13 @@ const my: Record<MessageKey, string> = {
   errorUnavailable: "ရင်းမြစ် ယာယီ မရနိုင်ပါ။ နောက်မှ ထပ်ကြိုးစားပါ။",
   errorOffline: "အင်တာနက် မရှိပါ။",
   errorInvalidPdf: "ဖိုင်သည် ဖတ်နိုင်သော PDF မဟုတ်ပါ။",
+  errorInvalidAudio: "ဖိုင်သည် ဖတ်နိုင်သော အသံဖိုင် မဟုတ်ပါ။",
   errorGeneric: "တစ်ခုခု မှားယွင်းနေပါသည်။",
+  play: "ဖွင့်ရန်",
+  playBook: "{title} ကို ဖွင့်ရန်",
+  audioKind: "အသံ",
+  listeningTo: "{title} ကို နားထောင်နေသည်",
+  playbackFailed: "ဤအသံဖိုင်ကို ဖွင့်၍ မရပါ။",
 };
 
 export const MESSAGES: Record<Language, Record<MessageKey, string>> = { en, my };

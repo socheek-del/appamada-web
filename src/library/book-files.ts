@@ -1,7 +1,8 @@
-import type { BookItem } from "../types";
-import { getFile, saveViewedBook } from "./db";
+import { ApiError, fetchBook } from "../api";
+import type { BookItem, BookKind } from "../types";
+import { getFile, getViewed, saveViewedBook } from "./db";
 
-export type FileErrorCode = "network" | "not_found" | "withdrawn" | "unavailable" | "invalid";
+export type FileErrorCode = "network" | "not_found" | "withdrawn" | "unavailable" | "invalid" | "invalid_audio";
 
 export class FileError extends Error {
   constructor(readonly code: FileErrorCode) {
@@ -33,7 +34,20 @@ async function looksLikePdf(blob: Blob): Promise<boolean> {
   return head.includes("%PDF-") && tail.includes("%%EOF");
 }
 
-export async function fetchPdf(
+async function looksLikeMp3(blob: Blob): Promise<boolean> {
+  const head = new Uint8Array(await blob.slice(0, 1024).arrayBuffer());
+  if (head[0] === 0x49 && head[1] === 0x44 && head[2] === 0x33) return true;
+  for (let i = 0; i + 1 < head.length; i++) {
+    if (head[i] === 0xff && (head[i + 1] & 0xe6) === 0xe2) return true;
+  }
+  return false;
+}
+
+function mediaTypeFor(kind: BookKind): string {
+  return kind === "audio" ? "audio/mpeg" : "application/pdf";
+}
+
+export async function fetchFile(
   item: BookItem,
   options: { signal?: AbortSignal; onProgress?: ProgressListener } = {},
 ): Promise<{ blob: Blob; byteLength: number }> {
@@ -66,8 +80,12 @@ export async function fetchPdf(
   }
   if (total !== null && received !== total) throw new FileError("network");
 
-  const blob = new Blob(chunks, { type: "application/pdf" });
-  if (!(await looksLikePdf(blob))) throw new FileError("invalid");
+  const blob = new Blob(chunks, { type: mediaTypeFor(item.kind) });
+  if (item.kind === "audio") {
+    if (!(await looksLikeMp3(blob))) throw new FileError("invalid_audio");
+  } else if (!(await looksLikePdf(blob))) {
+    throw new FileError("invalid");
+  }
   return { blob, byteLength: received };
 }
 
@@ -81,13 +99,13 @@ const transfers = new Map<string, Transfer>();
 async function loadForViewing(item: BookItem, onProgress: ProgressListener): Promise<Blob> {
   const cached = await getFile(item.id, item.revision).catch(() => null);
   if (cached) return cached;
-  const { blob, byteLength } = await fetchPdf(item, { onProgress });
+  const { blob, byteLength } = await fetchFile(item, { onProgress });
   void navigator.storage?.persist?.().catch(() => undefined);
   await saveViewedBook(item, { blob, byteLength }).catch(() => undefined);
   return blob;
 }
 
-export function obtainPdf(item: BookItem, onProgress?: ProgressListener): Promise<Blob> {
+export function obtainFile(item: BookItem, onProgress?: ProgressListener): Promise<Blob> {
   const key = `${item.id}@${item.revision}`;
   let transfer = transfers.get(key);
   if (!transfer) {
@@ -102,17 +120,28 @@ export function obtainPdf(item: BookItem, onProgress?: ProgressListener): Promis
   return transfer.promise;
 }
 
-export async function exportPdf(
+export async function exportFile(
   item: BookItem,
   options: { signal: AbortSignal; onProgress: ProgressListener },
 ): Promise<Blob> {
   const cached = await getFile(item.id, item.revision).catch(() => null);
   if (cached) return cached;
-  const { blob } = await fetchPdf(item, options);
+  const { blob } = await fetchFile(item, options);
   return blob;
 }
 
-export function pdfFileName(title: string): string {
+export async function resolveItem(id: string, known: BookItem | null): Promise<BookItem> {
+  if (known) return known;
+  const viewed = await getViewed(id).catch(() => null);
+  try {
+    return await fetchBook(id);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "network" && viewed) return viewed.item;
+    throw error;
+  }
+}
+
+export function fileNameFor(title: string, kind: BookKind): string {
   const base = title
     .normalize("NFC")
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, " ")
@@ -120,7 +149,7 @@ export function pdfFileName(title: string): string {
     .trim()
     .slice(0, 120)
     .trim();
-  return `${base || "appamada-book"}.pdf`;
+  return `${base || "appamada-book"}.${kind === "audio" ? "mp3" : "pdf"}`;
 }
 
 interface SavePickerWindow {
@@ -130,14 +159,17 @@ interface SavePickerWindow {
   }) => Promise<FileSystemFileHandle>;
 }
 
-export async function saveToDevice(blob: Blob, suggestedName: string): Promise<"saved" | "cancelled"> {
+function pickerTypeFor(kind: BookKind): { description: string; accept: Record<string, string[]> } {
+  return kind === "audio"
+    ? { description: "MP3 audio", accept: { "audio/mpeg": [".mp3"] } }
+    : { description: "PDF document", accept: { "application/pdf": [".pdf"] } };
+}
+
+export async function saveToDevice(blob: Blob, suggestedName: string, kind: BookKind): Promise<"saved" | "cancelled"> {
   const picker = (window as SavePickerWindow).showSaveFilePicker;
   if (picker) {
     try {
-      const handle = await picker({
-        suggestedName,
-        types: [{ description: "PDF document", accept: { "application/pdf": [".pdf"] } }],
-      });
+      const handle = await picker({ suggestedName, types: [pickerTypeFor(kind)] });
       const writable = await handle.createWritable();
       await writable.write(blob);
       await writable.close();

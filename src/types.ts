@@ -1,5 +1,8 @@
+export type BookKind = "pdf" | "audio";
+
 export interface BookItem {
   id: string;
+  kind: BookKind;
   title: string;
   author: string | null;
   language: string | null;

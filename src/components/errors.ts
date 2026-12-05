@@ -6,6 +6,8 @@ export function errorKeyFor(code: string): MessageKey {
       return "errorOffline";
     case "invalid":
       return "errorInvalidPdf";
+    case "invalid_audio":
+      return "errorInvalidAudio";
     case "not_found":
       return "errorNotFound";
     case "withdrawn":

@@ -3,9 +3,9 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs
 import "pdfjs-dist/web/pdf_viewer.css";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, fetchBook } from "../api";
+import { ApiError } from "../api";
 import { getViewed, savePage } from "../library/db";
-import { FileError, isAbort, obtainPdf } from "../library/pdf-files";
+import { FileError, isAbort, obtainFile, resolveItem } from "../library/book-files";
 import { scriptLang } from "../i18n";
 import { usePreferences } from "../preferences";
 import type { BookItem } from "../types";
@@ -29,17 +29,6 @@ type Status = "loading" | "ready" | "error";
 
 function pdfErrorCode(error: unknown): string {
   return error instanceof Error && error.name === "InvalidPDFException" ? "invalid" : "generic";
-}
-
-async function resolveItem(id: string, known: BookItem | null): Promise<BookItem> {
-  if (known) return known;
-  const viewed = await getViewed(id).catch(() => null);
-  try {
-    return await fetchBook(id);
-  } catch (error) {
-    if (error instanceof ApiError && error.code === "network" && viewed) return viewed.item;
-    throw error;
-  }
 }
 
 export function Reader({ id, item: known, onClose, onSettings }: ReaderProps) {
@@ -69,7 +58,7 @@ export function Reader({ id, item: known, onClose, onSettings }: ReaderProps) {
       const book = await resolveItem(id, known);
       if (cancelled) return;
       setItem(book);
-      const blob = await obtainPdf(book, ({ received, total }) => {
+      const blob = await obtainFile(book, ({ received, total }) => {
         if (!cancelled && total) setProgress(Math.round((received / total) * 100));
       });
       if (cancelled) return;

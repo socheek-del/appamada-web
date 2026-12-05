@@ -7,7 +7,7 @@ import type { BookItem } from "../types";
 import { errorKeyFor } from "./errors";
 
 interface BooksViewProps {
-  onView: (item: BookItem) => void;
+  onOpen: (item: BookItem) => void;
   onDownload: (item: BookItem) => void;
 }
 
@@ -18,7 +18,7 @@ function mergeUnique(existing: BookItem[], incoming: BookItem[]): BookItem[] {
   return [...existing, ...incoming.filter((item) => !seen.has(item.id))];
 }
 
-export function BooksView({ onView, onDownload }: BooksViewProps) {
+export function BooksView({ onOpen, onDownload }: BooksViewProps) {
   const { t } = usePreferences();
   const [items, setItems] = useState<BookItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export function BooksView({ onView, onDownload }: BooksViewProps) {
             ) : (
               <ul className="book-list">
                 {saved.map((record) => (
-                  <BookRow key={record.id} item={record.item} onView={onView} onDownload={onDownload} />
+                  <BookRow key={record.id} item={record.item} onOpen={onOpen} onDownload={onDownload} />
                 ))}
               </ul>
             )}
@@ -109,7 +109,7 @@ export function BooksView({ onView, onDownload }: BooksViewProps) {
     <>
       <ul className="book-list">
         {items.map((item) => (
-          <BookRow key={item.id} item={item} onView={onView} onDownload={onDownload} />
+          <BookRow key={item.id} item={item} onOpen={onOpen} onDownload={onDownload} />
         ))}
       </ul>
       {moreFailed && (
@@ -130,13 +130,14 @@ export function BooksView({ onView, onDownload }: BooksViewProps) {
 
 interface BookRowProps {
   item: BookItem;
-  onView: (item: BookItem) => void;
+  onOpen: (item: BookItem) => void;
   onDownload: (item: BookItem) => void;
 }
 
-function BookRow({ item, onView, onDownload }: BookRowProps) {
+function BookRow({ item, onOpen, onDownload }: BookRowProps) {
   const { t } = usePreferences();
   const author = item.author;
+  const audio = item.kind === "audio";
   return (
     <li className="book-row">
       <div className="book-text">
@@ -150,11 +151,17 @@ function BookRow({ item, onView, onDownload }: BookRowProps) {
             <span className="muted">{t("unknownAuthor")}</span>
           )}
           {item.language && <span className="pill">{item.language}</span>}
+          {audio && <span className="pill">{t("audioKind")}</span>}
         </p>
       </div>
       <div className="book-actions">
-        <button className="btn btn-primary" type="button" onClick={() => onView(item)} aria-label={t("viewBook", { title: item.title })}>
-          {t("view")}
+        <button
+          className="btn btn-primary"
+          type="button"
+          onClick={() => onOpen(item)}
+          aria-label={audio ? t("playBook", { title: item.title }) : t("viewBook", { title: item.title })}
+        >
+          {audio ? t("play") : t("view")}
         </button>
         <button className="btn" type="button" onClick={() => onDownload(item)} aria-label={t("downloadBook", { title: item.title })}>
           {t("download")}
