@@ -1,6 +1,6 @@
 # Session record
 
-2026-12-05 · Playback no longer waits behind the crawl. The indexer starts every probe at once, and a playback request queued behind them and timed out. Playback now takes the next free slot ahead of queued crawl requests (commit b7d0bbe). After the restart at 08:42 UTC, the audio index published generation 1 at 08:53:14 UTC (29050 links, 414 pages, 0 failed), and a ranged MP3 request returns 206 with the correct Content-Range. Log: data/logs/local-server-7.log.
+2026-12-05 · Playback no longer waits behind the crawl. The indexer starts every probe at once, and a playback request queued behind them and timed out. Playback now takes the next free slot ahead of queued crawl requests (commit b7d0bbe). After the restart at 08:42 UTC, the audio index published generation 1 at 08:53:14 UTC (29050 links, 414 pages, 0 failed), and a ranged MP3 request returns 206 with the correct Content-Range. Books generation 3 published at 09:26:17 UTC. The server stopped at 10:42:36 UTC at its background limit, and the emulator wrote no export on that stop, so both new generations are lost. Log: data/logs/local-server-7.log.
 
 2026-12-05 · Audio is basics only. The audio index stores each MP3 link with its title, artist, language, source page and a revision from the canonical URL, and never requests the file during indexing. `/v1/audio` relays the origin's Range answers instead of checking them. Fixture acceptance and tests pass, and the LAN server restarted at 08:25 UTC on this code. Audio publishes after its listing crawl.
 
@@ -95,7 +95,7 @@ History of real-site runs (logs in data/logs/):
 
 ## Serving
 
-- Local server running with `npm run local`: http://192.168.1.106:8080 and https://192.168.1.106:8443 on the LAN; http://127.0.0.1:8080 and https://127.0.0.1:8443 on this Mac.
+- Stopped at 10:42:36 UTC when its background task (bze570yr3) reached the 2-hour limit. Nothing is served on the LAN until it runs again. Start it with `npm run local` in a terminal the user controls. When running, it serves http://192.168.1.106:8080 and https://192.168.1.106:8443 on the LAN and http://127.0.0.1:8080 and https://127.0.0.1:8443 on this Mac.
 - CA certificate for other devices: http://192.168.1.106:8080/tls/ca.crt. Install it on each device before the HTTPS address is trusted. The LAN IP is part of the certificate, so a different IP needs new certificates.
 - Books: catalog generation 2 (2439 books) is served. A rescan started at 08:42:45 UTC on restart. Check data/logs/local-server-7.log for its result.
 - Audio: generation 1 published at 08:53:14 UTC (29050 links from 414 pages, 0 failed). Each catalog rescans every 6 hours after it publishes. Log: data/logs/local-server-7.log.
@@ -119,7 +119,7 @@ History of real-site runs (logs in data/logs/):
 - Audio has no content check. A file that changes at the origin is served as it now is, and its revision does not change. Audio scans read listing and artist pages only.
 - WMA and MP4 links are not indexed. The earlier scan skipped 1506 WMA and 16235 MP4 links.
 - The LAN server runs as a background task with a time limit (30 minutes by default, 2 hours at most). The current server (task bze570yr3) started at 08:42 UTC with the 2-hour limit, so it stops at about 10:42 UTC unless it runs under a process the user controls (for example tmux or launchd).
-- The Firestore emulator exports only on exit, and the shutdown at 08:42:26 UTC wrote no export (data/firestore/firestore_export is from 06:59 UTC). Anything published since the last export, including the 08:36 audio publish, is lost on restart, and the index has to run again. Not fixed. Options: export through the emulator before stopping, or make SIGINT reach the Java emulator process.
+- The Firestore emulator exports only on exit, and the shutdowns at 08:42:26 and 10:42:36 UTC both wrote no export (data/firestore/firestore_export is still from 06:59 UTC). Audio generation 1 (08:53) and books generation 3 (09:26) are lost, and the next start re-indexes from the 06:59 export. Not fixed. Options: export through the emulator before stopping, or make SIGINT reach the Java emulator process.
 - A transient failure on any audio listing page blocks audio publication until a clean scan. The first audio generation took about 10 minutes after restart.
 - The audio list is flat, sorted by title. Grouping by artist is not built.
 - The export status message from a download stays visible over the reader and player until dismissed.
