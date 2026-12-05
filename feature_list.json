@@ -38,5 +38,10 @@
     "id": "language",
     "description": "Offer English and မြန်မာ under their own names. Initially follow the device language, falling back to English. Switch app-owned labels, errors, export feedback and accessibility text immediately while retaining source titles, PDF content and reading position. Verify switching offline and persistence after relaunch.",
     "passes": true
+  },
+  {
+    "id": "audio",
+    "description": "Show indexed MP3 talks with a Play action and a Download action beside PDF View and Download. Play opens an in-app player that seeks through byte-range requests. Download saves the complete file with a readable .mp3 name and identical bytes. PDF rows keep View and Download unchanged.",
+    "passes": true
   }
 ]

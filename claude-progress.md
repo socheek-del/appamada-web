@@ -1,6 +1,8 @@
 # Session record
 
-2026-12-05 · Replaced the download-based indexer with URL identity and byte-range probes, then ran a full real-site scan. Run 4 published generation 1 with 2439 books and a reconciled candidate count. Run 5 (conditional rescan) left all 2439 books unchanged, and an interrupted scan left the published generation intact. Index and api pass. The local server is serving on the LAN. Reader remains open; it needs a physical device.
+2026-12-05 · Replaced the download-based indexer with URL identity and byte-range probes, then ran a full real-site scan. Run 4 published generation 1 with 2439 books and a reconciled candidate count. Run 5 (conditional rescan) left all 2439 books unchanged, and an interrupted scan left the published generation intact. Index and api pass.
+
+Added audio. MP3 talks index as kind `audio` with one head-range probe. The API streams them with single byte ranges (206 and 416), and the client plays them in-app with seeking and saves the complete file. The audio acceptance scenario passes on a 600-second fixture served through the app handler. The local server restarted on the new build at 06:27 UTC. The first scan that indexes real audio is the scheduled one, around 08:02 UTC. Reader remains open; it needs a physical device.
 
 History of real-site runs (logs in data/logs/):
 
@@ -30,6 +32,21 @@ History of real-site runs (logs in data/logs/):
   - 190 + 5 + 3 = 198 issues.
 - Links skipped by extension (not PDFs): mp4 16235, wmv 619, mp3 30478, jpg 30, doc 45, gif 4, wma 1506, pptx 16, docx 1, mpg 1.
 
+### Audio (this session)
+
+- `npm test`: 68 passed, 0 failed. The new tests cover audio listing kind, full and range GET (206, 416), 503 and 410 origin cases, PDFs ignoring Range, and the indexer's audio publish and 304 rescan.
+- `npm run typecheck`: no errors. `npm run build`: passed.
+- `npm run test:emulator`: 3 passed on the audio-aware store.
+- Browser acceptance: `node --import tsx data/verify/serve.ts` (fixture on port 8099, a 600-second talk.mp3 served through the real indexer and app handler), then `NODE_PATH=/opt/homebrew/lib/node_modules node data/verify/check.cjs`. Results:
+  - Nine listed books. Audio rows show an Audio pill, Play and Download. PDF rows show View and Download and no Audio pill.
+  - Play opens the player with duration 600 s. Seeking to 300 s lands at 300 s.
+  - Requests for the content endpoint: `206 bytes=0-`, `206 bytes=4784128-`, `206 bytes=4882432-`. The seek produced a non-zero range start.
+  - Download saves "Dhamma Talk One.mp3", and its bytes equal the served file. Back closes the player.
+  - PDF View renders page 1. PDF download saves "Abhidhamma Vol 1.pdf". Zero page errors and zero console errors.
+  - Screenshots: data/verify/list.png, player.png, reader.png.
+- data/verify is gitignored. The fixture and check script are local tools, not part of the repo's test suite.
+- Not yet verified: audio indexed from the real site. The scheduled scan is the first real run with audio.
+
 ## End-of-file investigation (12 candidates)
 
 - Ashin-PonnyarNanda-ChiTineChoLoteKyoeOhatSoe.pdf: `%%EOF` is 4091 bytes from the end. The probe only reads the last 1 KiB, so this is a probe false negative. One real book is missing from the catalog.
@@ -38,14 +55,14 @@ History of real-site runs (logs in data/logs/):
 
 ## Feature status
 
-- Passing: theme, language, cache, download, catalog, index, api.
+- Passing: theme, language, cache, download, catalog, index, api, audio.
 - Open: reader (fixture scans pass; real scanned PDFs from the index are not yet opened in-app; needs a physical mobile device).
 
 ## Serving
 
 - Local server running with `npm run local`: http://192.168.1.106:8080 and https://192.168.1.106:8443 on the LAN; http://127.0.0.1:8080 and https://127.0.0.1:8443 on this Mac.
 - CA certificate for other devices: http://192.168.1.106:8080/tls/ca.crt. Install it on each device before the HTTPS address is trusted. The LAN IP is part of the certificate, so a different IP needs new certificates.
-- Catalog generation 2 (2439 books). The index reruns every 6 hours while the server runs.
+- Catalog generation 2 (2439 books). The index reruns every 6 hours while the server runs. The next scheduled scan, around 08:02 UTC, is the first to index audio. Log: data/logs/local-audio.log.
 
 ## Known issues
 
@@ -62,6 +79,12 @@ History of real-site runs (logs in data/logs/):
 - The local Firestore is the emulator, not production Firestore.
 - The GitHub Pages workflow cannot serve /v1. Do not merge to main.
 - Java 21 is needed for firebase-tools above 14.27.0. This Mac runs Java 19 and firebase-tools is pinned to 14.27.0.
+- Audio is streamed only. It is not kept for offline use, so Play needs a connection.
+- The audio fingerprint covers the length, validators and the first 1 KiB. A change past that slice that keeps length and validators is not detected.
+- WMA and MP4 links are not indexed. The earlier scan skipped 1506 WMA and 16235 MP4 links.
+- Generation 2 records have no `kind` until the next scan publishes. The client treats a missing kind as PDF.
+- The real-site audio scan is unverified. Each new MP3 costs one probe paced at 750 ms per host, so every 1000 new files adds about 12 minutes to a full scan.
+- The export status message from a download stays visible over the reader and player until dismissed.
 
 ## Next feature
 
