@@ -96,3 +96,28 @@ describe("Fetcher.probe", () => {
     assert.equal(calls.length, 4);
   });
 });
+
+describe("Fetcher.openFile", () => {
+  it("starts a playback request before crawl requests that are already waiting for a slot", async () => {
+    const order: string[] = [];
+    let releaseFirst!: () => void;
+    const firstHeld = new Promise<void>((resolve) => (releaseFirst = resolve));
+    const impl = async (input: unknown): Promise<Response> => {
+      const { pathname } = new URL(String(input));
+      order.push(pathname);
+      if (pathname === "/first.htm") await firstHeld;
+      if (pathname.endsWith(".mp3")) return new Response("talk", { headers: { "content-type": "audio/mpeg" } });
+      return new Response("<html></html>", { headers: { "content-type": "text/html" } });
+    };
+    const fetcher = fetcherFor(DHAMMA_SOURCE, { fetch: impl as FetchImpl, concurrency: 1 });
+    const page = (path: string) => fetcher.page(new URL(`https://dhammadownload.com${path}`));
+    const crawl = [page("/first.htm"), page("/p1.htm"), page("/p2.htm"), page("/p3.htm")];
+    const playing = fetcher.openFile(new URL("https://dhammadownload.com/MP3Library/talk.mp3"));
+    await new Promise((resolve) => setImmediate(resolve));
+    releaseFirst();
+    const opened = await playing;
+    await Promise.all(crawl);
+    assert.equal(opened.kind, "open");
+    assert.deepEqual(order.slice(0, 2), ["/first.htm", "/MP3Library/talk.mp3"]);
+  });
+});

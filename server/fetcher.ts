@@ -41,27 +41,28 @@ const ASSET_ACCEPT = "application/pdf,*/*;q=0.5";
 
 class Gate {
   private active = 0;
+  private readonly urgent: Array<() => void> = [];
   private readonly waiters: Array<() => void> = [];
 
   constructor(private readonly limit: number) {}
 
-  async run<T>(task: () => Promise<T>): Promise<T> {
-    await this.acquire();
+  async run<T>(task: () => Promise<T>, isUrgent: boolean): Promise<T> {
+    await this.acquire(isUrgent);
     try {
       return await task();
     } finally {
-      const next = this.waiters.shift();
+      const next = this.urgent.shift() ?? this.waiters.shift();
       if (next) next();
       else this.active--;
     }
   }
 
-  private acquire(): Promise<void> {
+  private acquire(isUrgent: boolean): Promise<void> {
     if (this.active < this.limit) {
       this.active++;
       return Promise.resolve();
     }
-    return new Promise((resolve) => this.waiters.push(resolve));
+    return new Promise((resolve) => (isUrgent ? this.urgent : this.waiters).push(resolve));
   }
 }
 
@@ -111,20 +112,28 @@ export class Fetcher {
     });
   }
 
+  // Playback skips the crawl queue, which holds every probe the indexer has started.
   openFile(url: URL, signal?: AbortSignal, range?: string): Promise<Outcome> {
-    return this.withRetries(url, async () => {
-      const headers: Record<string, string> = range ? { accept: ASSET_ACCEPT, range } : { accept: ASSET_ACCEPT };
-      const response = await this.send(url, headers, this.assetTimeoutMs, signal);
-      const failure = await this.failureFor(response, url);
-      if (failure) return failure;
-      if (!response.body) return failed(url, "empty response", true);
-      return { kind: "open", url: responseUrl(response, url), response };
-    });
+    return this.withRetries(
+      url,
+      async () => {
+        const headers: Record<string, string> = range ? { accept: ASSET_ACCEPT, range } : { accept: ASSET_ACCEPT };
+        const response = await this.send(url, headers, this.assetTimeoutMs, signal);
+        const failure = await this.failureFor(response, url);
+        if (failure) return failure;
+        if (!response.body) return failed(url, "empty response", true);
+        return { kind: "open", url: responseUrl(response, url), response };
+      },
+      true,
+    );
   }
 
-  private async withRetries(url: URL, attempt: () => Promise<Outcome>): Promise<Outcome> {
+  private async withRetries(url: URL, attempt: () => Promise<Outcome>, isUrgent = false): Promise<Outcome> {
     for (let tries = 0; ; tries++) {
-      const outcome = await this.gate.run(() => attempt().catch((error: unknown) => failed(url, describe(error), true)));
+      const outcome = await this.gate.run(
+        () => attempt().catch((error: unknown) => failed(url, describe(error), true)),
+        isUrgent,
+      );
       if (outcome.kind !== "failed" || !outcome.transient || tries >= this.retries) return outcome;
       await this.sleep(outcome.retryAfterMs ?? this.backoffMs * 2 ** tries);
     }
