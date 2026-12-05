@@ -2,12 +2,12 @@
   {
     "id": "index",
     "description": "Reconcile all discovered PDF links and verify an idempotent rescan and interrupted scan.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "api",
     "description": "Verify database-backed pagination and revision-specific PDF delivery.",
-    "passes": false
+    "passes": true
   },
   {
     "id": "catalog",

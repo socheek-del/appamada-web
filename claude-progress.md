@@ -1,19 +1,23 @@
 # Session record
 
-2026-12-05 · Replaced the download-based indexer with URL identity and byte-range probes, then ran a full real-site scan. Run 4 published generation 1 with 2439 books and a reconciled candidate count. Run 5 (conditional-request rescan) is in progress. Verified theme, language, cache, download and catalog against fixture catalogs earlier. Index, api and reader remain open.
+2026-12-05 · Replaced the download-based indexer with URL identity and byte-range probes, then ran a full real-site scan. Run 4 published generation 1 with 2439 books and a reconciled candidate count. Run 5 (conditional rescan) left all 2439 books unchanged, and an interrupted scan left the published generation intact. Index and api pass. The local server is serving on the LAN. Reader remains open; it needs a physical device.
 
 History of real-site runs (logs in data/logs/):
 
 - Runs 1 and 2: killed at the 30-minute and 2-hour limits with no output and a failed emulator export. Fixed by adding per-request logging (commit 614bb54).
 - Run 3: downloaded full PDF bodies at about 3 MB/s (some files 490–690 MB). Stopped at the user's direction to index without downloading. Replaced by probe-based indexing (commit c793480).
 - Run 4: probe-based full scan. Result below. Log: data/logs/index-run-4.log.
-- Run 5: idempotent rescan with conditional requests. Log: data/logs/index-run-5.log.
+- Run 5: idempotent rescan with conditional requests. Generation 2 published. Unchanged 2439, created 0, revised 0, missing 0, withdrawn 0. Same 414 pages, 2629 candidates and 198 issues as run 4. All 2439 probes answered 304 (run 4 fetched them). Log: data/logs/index-run-5.log.
+- Run 6: interrupted on purpose after 61 requests with SIGTERM. The scan never published. After restarting the local server, catalog generation 2 was still served with 2439 books, and the latest report still read `published gen 2`. Log: data/logs/index-run-6-interrupted.log.
 
 ## Verification
 
 - `./init.sh`: npm ci and build passed. Main JS chunk 687 kB (Vite chunk-size warning).
 - `npm test`: 59 passed, 0 failed. The three emulator store tests skip without FIRESTORE_EMULATOR_HOST.
 - `npm run typecheck`: no errors.
+- `npm run test:emulator` (fresh in-memory Firestore emulator): 3 passed. Full index matches the in-memory store; withdrawn books are omitted from pages; old generations are dropped.
+- Live API against the real index on the local Firestore emulator (19 checks, run over 127.0.0.1 HTTP and over the LAN HTTPS address with the local CA trusted): 2439 books listed across 25 pages of 100; unique IDs; contract fields present; 17 books without author; 2315 titles with Myanmar script; single-book lookup; unknown ID returns 404; malformed cursor returns 400; content returns 200 with application/pdf, Content-Length equal to the body (234,851,107 bytes), `%PDF-` at the start, `%%EOF` at the end, and an ETag; a stale revision returns 410; CA certificate served; app shell served.
+- `api.test.ts` (in the 59 unit tests) covers cursor survival across one publish, expiry after two, 410 for withdrawn books, 503 for transient upstream failures, and revision-pinned delivery. It runs against the in-memory store; the Firestore store is covered by the emulator suite and the live check.
 - Earlier fixture catalogs (data/verify, gitignored): six-book browser, acceptance and extras suites; 126-book paging suite; scanned-PDF reader suite. All passed on the previous code. The probe change does not touch the reader path.
 - Run 4 (full real site, 2026-12-05, about 69 minutes):
   - 414 pages visited, 0 failed, 3 gone (404).
@@ -34,8 +38,14 @@ History of real-site runs (logs in data/logs/):
 
 ## Feature status
 
-- Passing: theme, language, cache, download, catalog.
-- Open: index (run 5 rescan pending), api (emulator store tests pending), reader (fixture scans pass; still needs real scanned PDFs from the index and a physical mobile device).
+- Passing: theme, language, cache, download, catalog, index, api.
+- Open: reader (fixture scans pass; real scanned PDFs from the index are not yet opened in-app; needs a physical mobile device).
+
+## Serving
+
+- Local server running with `npm run local`: http://192.168.1.106:8080 and https://192.168.1.106:8443 on the LAN; http://127.0.0.1:8080 and https://127.0.0.1:8443 on this Mac.
+- CA certificate for other devices: http://192.168.1.106:8080/tls/ca.crt. Install it on each device before the HTTPS address is trusted. The LAN IP is part of the certificate, so a different IP needs new certificates.
+- Catalog generation 2 (2439 books). The index reruns every 6 hours while the server runs.
 
 ## Known issues
 
@@ -55,4 +65,4 @@ History of real-site runs (logs in data/logs/):
 
 ## Next feature
 
-index (finish run 5, then the API and reader checks)
+reader: open real scanned and text PDFs from the index in the app, and page and zoom on a physical device.
