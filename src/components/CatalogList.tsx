@@ -1,15 +1,28 @@
 import { useEffect, useState } from "react";
-import { ApiError, fetchBooksPage } from "../api";
+import { ApiError, fetchPage } from "../api";
 import { listViewed, type ViewedRecord } from "../library/db";
-import { scriptLang } from "../i18n";
+import { scriptLang, type MessageKey } from "../i18n";
 import { usePreferences } from "../preferences";
-import type { BookItem } from "../types";
+import type { BookItem, CatalogName, FileFormat } from "../types";
 import { errorKeyFor } from "./errors";
 
-interface BooksViewProps {
+interface CatalogListProps {
+  catalog: CatalogName;
   onOpen: (item: BookItem) => void;
-  onDownload: (item: BookItem) => void;
+  onDownload: (item: BookItem, format: FileFormat) => void;
 }
+
+interface Labels {
+  loading: MessageKey;
+  empty: MessageKey;
+  loadError: MessageKey;
+  loadMoreError: MessageKey;
+}
+
+const LABELS: Record<CatalogName, Labels> = {
+  books: { loading: "loadingBooks", empty: "emptyBooks", loadError: "loadError", loadMoreError: "loadMoreError" },
+  audio: { loading: "loadingAudio", empty: "emptyAudio", loadError: "audioLoadError", loadMoreError: "audioLoadMoreError" },
+};
 
 type Phase = "loading" | "ready" | "failed";
 
@@ -18,8 +31,9 @@ function mergeUnique(existing: BookItem[], incoming: BookItem[]): BookItem[] {
   return [...existing, ...incoming.filter((item) => !seen.has(item.id))];
 }
 
-export function BooksView({ onOpen, onDownload }: BooksViewProps) {
+export function CatalogList({ catalog, onOpen, onDownload }: CatalogListProps) {
   const { t } = usePreferences();
+  const labels = LABELS[catalog];
   const [items, setItems] = useState<BookItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
@@ -33,7 +47,7 @@ export function BooksView({ onOpen, onDownload }: BooksViewProps) {
     const controller = new AbortController();
     setPhase("loading");
     setFailure("");
-    fetchBooksPage(null, controller.signal)
+    fetchPage(catalog, null, controller.signal)
       .then((page) => {
         setItems(page.items);
         setCursor(page.nextCursor);
@@ -44,17 +58,17 @@ export function BooksView({ onOpen, onDownload }: BooksViewProps) {
         if (controller.signal.aborted) return;
         setFailure(error instanceof ApiError ? error.code : "network");
         setPhase("failed");
-        listViewed().then(setSaved, () => setSaved([]));
+        if (catalog === "books") listViewed().then(setSaved, () => setSaved([]));
       });
     return () => controller.abort();
-  }, [attempt]);
+  }, [catalog, attempt]);
 
   async function loadMore() {
     if (!cursor) return;
     setMoreLoading(true);
     setMoreFailed(false);
     try {
-      const page = await fetchBooksPage(cursor);
+      const page = await fetchPage(catalog, cursor);
       setItems((previous) => mergeUnique(previous, page.items));
       setCursor(page.nextCursor);
     } catch (error) {
@@ -69,21 +83,22 @@ export function BooksView({ onOpen, onDownload }: BooksViewProps) {
   }
 
   if (phase === "loading") {
-    return <p className="status" role="status">{t("loadingBooks")}</p>;
+    return <p className="status" role="status">{t(labels.loading)}</p>;
   }
 
   if (phase === "failed") {
     const offline = failure === "network";
+    const showSaved = offline && catalog === "books";
     return (
       <section aria-live="polite">
         <p className="status status-error" role="alert">
-          {offline ? t("offlineNotice") : t("loadError")}
+          {showSaved ? t("offlineNotice") : t(labels.loadError)}
         </p>
         <p className="status-detail">{t(errorKeyFor(failure))}</p>
         <button className="btn btn-primary" type="button" onClick={() => setAttempt((value) => value + 1)}>
           {t("retry")}
         </button>
-        {offline && (
+        {showSaved && (
           <section className="saved-section" aria-labelledby="saved-heading">
             <h2 id="saved-heading" className="section-heading">{t("savedOnDevice")}</h2>
             {saved.length === 0 ? (
@@ -91,7 +106,7 @@ export function BooksView({ onOpen, onDownload }: BooksViewProps) {
             ) : (
               <ul className="book-list">
                 {saved.map((record) => (
-                  <BookRow key={record.id} item={record.item} onOpen={onOpen} onDownload={onDownload} />
+                  <BookRow key={record.id} item={record.item} catalog="books" onOpen={onOpen} onDownload={onDownload} />
                 ))}
               </ul>
             )}
@@ -102,19 +117,19 @@ export function BooksView({ onOpen, onDownload }: BooksViewProps) {
   }
 
   if (items.length === 0) {
-    return <p className="status">{t("emptyBooks")}</p>;
+    return <p className="status">{t(labels.empty)}</p>;
   }
 
   return (
     <>
       <ul className="book-list">
         {items.map((item) => (
-          <BookRow key={item.id} item={item} onOpen={onOpen} onDownload={onDownload} />
+          <BookRow key={item.id} item={item} catalog={catalog} onOpen={onOpen} onDownload={onDownload} />
         ))}
       </ul>
       {moreFailed && (
         <p className="status status-error" role="alert">
-          {t("loadMoreError")}
+          {t(labels.loadMoreError)}
         </p>
       )}
       {cursor && (
@@ -130,14 +145,15 @@ export function BooksView({ onOpen, onDownload }: BooksViewProps) {
 
 interface BookRowProps {
   item: BookItem;
+  catalog: CatalogName;
   onOpen: (item: BookItem) => void;
-  onDownload: (item: BookItem) => void;
+  onDownload: (item: BookItem, format: FileFormat) => void;
 }
 
-function BookRow({ item, onOpen, onDownload }: BookRowProps) {
+function BookRow({ item, catalog, onOpen, onDownload }: BookRowProps) {
   const { t } = usePreferences();
   const author = item.author;
-  const audio = item.kind === "audio";
+  const audio = catalog === "audio";
   return (
     <li className="book-row">
       <div className="book-text">
@@ -151,7 +167,6 @@ function BookRow({ item, onOpen, onDownload }: BookRowProps) {
             <span className="muted">{t("unknownAuthor")}</span>
           )}
           {item.language && <span className="pill">{item.language}</span>}
-          {audio && <span className="pill">{t("audioKind")}</span>}
         </p>
       </div>
       <div className="book-actions">
@@ -163,7 +178,12 @@ function BookRow({ item, onOpen, onDownload }: BookRowProps) {
         >
           {audio ? t("play") : t("view")}
         </button>
-        <button className="btn" type="button" onClick={() => onDownload(item)} aria-label={t("downloadBook", { title: item.title })}>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => onDownload(item, audio ? "mp3" : "pdf")}
+          aria-label={t("downloadBook", { title: item.title })}
+        >
           {t("download")}
         </button>
       </div>

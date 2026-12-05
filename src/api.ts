@@ -1,4 +1,4 @@
-import type { BookItem, BooksPage } from "./types";
+import type { BookItem, CatalogName, CatalogPage } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -24,12 +24,12 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   return (await response.json()) as T;
 }
 
-export function fetchBooksPage(cursor: string | null, signal?: AbortSignal): Promise<BooksPage> {
+export function fetchPage(catalog: CatalogName, cursor: string | null, signal?: AbortSignal): Promise<CatalogPage> {
   const params = new URLSearchParams({ limit: "50" });
   if (cursor) params.set("cursor", cursor);
-  return getJson<BooksPage>(`/v1/books?${params}`, signal);
+  return getJson<CatalogPage>(`/v1/${catalog}?${params}`, signal);
 }
 
-export function fetchBook(id: string, signal?: AbortSignal): Promise<BookItem> {
-  return getJson<BookItem>(`/v1/books/${encodeURIComponent(id)}`, signal);
+export function fetchItem(catalog: CatalogName, id: string, signal?: AbortSignal): Promise<BookItem> {
+  return getJson<BookItem>(`/v1/${catalog}/${encodeURIComponent(id)}`, signal);
 }

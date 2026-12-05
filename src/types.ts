@@ -1,8 +1,9 @@
-export type BookKind = "pdf" | "audio";
+export type CatalogName = "books" | "audio";
+
+export type FileFormat = "pdf" | "mp3";
 
 export interface BookItem {
   id: string;
-  kind: BookKind;
   title: string;
   author: string | null;
   language: string | null;
@@ -11,7 +12,7 @@ export interface BookItem {
   sourcePage: string;
 }
 
-export interface BooksPage {
+export interface CatalogPage {
   items: BookItem[];
   nextCursor: string | null;
 }

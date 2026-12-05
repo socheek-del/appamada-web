@@ -5,7 +5,7 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "../api";
 import { getViewed, savePage } from "../library/db";
-import { FileError, isAbort, obtainFile, resolveItem } from "../library/book-files";
+import { FileError, isAbort, obtainPdf, resolveItem } from "../library/book-files";
 import { scriptLang } from "../i18n";
 import { usePreferences } from "../preferences";
 import type { BookItem } from "../types";
@@ -55,10 +55,10 @@ export function Reader({ id, item: known, onClose, onSettings }: ReaderProps) {
     setDoc(null);
 
     (async () => {
-      const book = await resolveItem(id, known);
+      const book = await resolveItem("books", id, known);
       if (cancelled) return;
       setItem(book);
-      const blob = await obtainFile(book, ({ received, total }) => {
+      const blob = await obtainPdf(book, ({ received, total }) => {
         if (!cancelled && total) setProgress(Math.round((received / total) * 100));
       });
       if (cancelled) return;

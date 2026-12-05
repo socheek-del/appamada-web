@@ -41,7 +41,7 @@
   },
   {
     "id": "audio",
-    "description": "Show indexed MP3 talks with a Play action and a Download action beside PDF View and Download. Play opens an in-app player that seeks through byte-range requests. Download saves the complete file with a readable .mp3 name and identical bytes. PDF rows keep View and Download unchanged.",
+    "description": "List indexed MP3 talks in a separate Audio tab from /v1/audio, with Play and Download on each row. Play opens an in-app player that seeks through byte-range requests. Download saves the complete file with a readable .mp3 name and identical bytes. The Books list stays PDF-only with View and Download.",
     "passes": true
   }
 ]

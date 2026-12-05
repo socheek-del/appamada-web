@@ -3,14 +3,14 @@ import { ApiError } from "../api";
 import { resolveItem } from "../library/book-files";
 import { scriptLang } from "../i18n";
 import { usePreferences } from "../preferences";
-import type { BookItem } from "../types";
+import type { BookItem, FileFormat } from "../types";
 import { errorKeyFor } from "./errors";
 
 interface PlayerProps {
   id: string;
   item: BookItem | null;
   onClose: () => void;
-  onDownload: (item: BookItem) => void;
+  onDownload: (item: BookItem, format: FileFormat) => void;
 }
 
 export function Player({ id, item: known, onClose, onDownload }: PlayerProps) {
@@ -21,7 +21,7 @@ export function Player({ id, item: known, onClose, onDownload }: PlayerProps) {
 
   useEffect(() => {
     let cancelled = false;
-    resolveItem(id, known)
+    resolveItem("audio", id, known)
       .then((book) => {
         if (cancelled) return;
         setItem(book);
@@ -56,7 +56,7 @@ export function Player({ id, item: known, onClose, onDownload }: PlayerProps) {
         <h2 className="reader-title" lang={scriptLang(title)}>
           {title}
         </h2>
-        <button className="btn" type="button" onClick={() => item && onDownload(item)} disabled={!item}>
+        <button className="btn" type="button" onClick={() => item && onDownload(item, "mp3")} disabled={!item}>
           {t("download")}
         </button>
       </header>
