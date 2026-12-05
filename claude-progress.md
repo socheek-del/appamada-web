@@ -57,6 +57,7 @@ History of real-site runs (logs in data/logs/):
 ### Audio initial scan
 
 - Started at 07:18 UTC by the restart, because no audio generation was published. It probes each new MP3 once, paced at 750 ms per host, so it runs for hours. Stopping the server publishes nothing. Log: data/logs/local-server-4.log.
+- The background task was stopped with SIGTERM at 07:48 UTC by its 30-minute limit. The scan was abandoned with nothing published. Restarted at 07:48:38 UTC with a 2-hour limit, so the scan is cut off at about 09:48 UTC if it has not published. Log: data/logs/local-server-5.log.
 
 ## End-of-file investigation (12 candidates)
 
@@ -94,6 +95,7 @@ History of real-site runs (logs in data/logs/):
 - Audio is streamed only. It is not kept for offline use, so Play needs a connection.
 - The audio fingerprint covers the length, validators and the first 1 KiB. A change past that slice that keeps length and validators is not detected.
 - WMA and MP4 links are not indexed. The earlier scan skipped 1506 WMA and 16235 MP4 links.
+- The LAN server runs as a background task with a time limit (30 minutes by default, 2 hours at most). A longer audio scan is abandoned when the limit is reached, so it must run under a process the user controls (for example tmux or launchd) to finish.
 - The real-site audio scan is running and unverified. Each MP3 costs one probe paced at 750 ms per host, so every 1000 files adds about 12 minutes. No audio is served until that scan completes and publishes.
 - The audio list is flat, sorted by title. Grouping by artist is not built.
 - The export status message from a download stays visible over the reader and player until dismissed.
