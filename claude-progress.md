@@ -44,6 +44,7 @@ History of real-site runs (logs in data/logs/):
   - Download saves "Dhamma Talk One.mp3", and its bytes equal the served file. Back closes the player.
   - PDF View renders page 1. PDF download saves "Abhidhamma Vol 1.pdf". Zero page errors and zero console errors.
   - Screenshots reviewed: data/verify/list.png (Books, PDF rows only) and data/verify/audio-list.png (Audio).
+- Empty audio state: while audio has no generation, `/v1/audio` answers 503 `catalog_not_ready`. The Audio tab now shows "No audio is available yet." instead of an error. `NODE_PATH=/opt/homebrew/lib/node_modules node data/verify/empty-audio.cjs` against the live server printed EMPTY_AUDIO_OK. Re-run of the fixture acceptance after this change: exit 0.
 - LAN server after restart: `/v1/books` walked 25 pages to 2439 unique books with no `kind` field, matching generation 2. `/v1/audio?limit=1` returned 503 `catalog_not_ready` with `Retry-After: 60`. http://192.168.1.106:8080 answered 200.
 - data/verify is gitignored. The fixture and check script are local tools, not part of the repo's test suite.
 - Not yet verified: audio indexed from the real site. The scan started by the restart is the first real run with audio.

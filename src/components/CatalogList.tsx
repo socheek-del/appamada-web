@@ -56,6 +56,12 @@ export function CatalogList({ catalog, onOpen, onDownload }: CatalogListProps) {
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
+        if (error instanceof ApiError && error.code === "catalog_not_ready") {
+          setItems([]);
+          setCursor(null);
+          setPhase("ready");
+          return;
+        }
         setFailure(error instanceof ApiError ? error.code : "network");
         setPhase("failed");
         if (catalog === "books") listViewed().then(setSaved, () => setSaved([]));
