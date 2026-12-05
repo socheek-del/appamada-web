@@ -58,6 +58,7 @@ export interface Issue {
 
 export interface CrawlOptions {
   source: SourceConfig;
+  kind: BookKind;
   fetcher: Fetcher;
   previous: ReadonlyMap<string, BookRecord>;
 }
@@ -118,7 +119,7 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
         const kind = classifyLink(anchor.url);
         if (!isAllowedHost(anchor.url.hostname, source)) {
           offsiteLinks++;
-          if (kind === "document" && fileExtension(anchor.url.pathname) === "pdf") {
+          if (options.kind === "pdf" && kind === "document" && fileExtension(anchor.url.pathname) === "pdf") {
             issues.push({ kind: "unresolved", url: anchor.url.href, page: item.key, reason: "PDF outside reviewed hosts" });
           }
           continue;
@@ -137,9 +138,11 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
           }
           continue;
         }
+        const candidateKind: BookKind = kind === "audio" ? "audio" : "pdf";
+        if (candidateKind !== options.kind) continue;
         documentLinks++;
         pageDocumentLinks++;
-        addCandidate(candidates, canonical, kind === "audio" ? "audio" : "pdf", {
+        addCandidate(candidates, canonical, candidateKind, {
           page: item.key,
           label: anchor.text,
           context: item.context,
@@ -148,9 +151,11 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
     } else if (outcome.kind === "open") {
       await outcome.response.body?.cancel();
     } else if (outcome.kind === "document") {
-      documentLinks++;
-      pageDocumentLinks++;
-      addCandidate(candidates, canonicalize(outcome.url, source), "pdf", { page: item.key, label: "", context: item.context });
+      if (options.kind === "pdf") {
+        documentLinks++;
+        pageDocumentLinks++;
+        addCandidate(candidates, canonicalize(outcome.url, source), "pdf", { page: item.key, label: "", context: item.context });
+      }
     } else if (outcome.kind === "failed") {
       issues.push({ kind: outcome.transient ? "failure" : "unresolved", url: item.key, page: null, reason: outcome.reason });
       if (outcome.transient) transientIssues = true;

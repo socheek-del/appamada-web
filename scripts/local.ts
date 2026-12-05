@@ -7,10 +7,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Firestore } from "@google-cloud/firestore";
 import { createAppHandler } from "../server/app";
+import { AUDIO_CATALOG, BOOKS_CATALOG, type CatalogDefinition } from "../server/catalogs";
 import { Fetcher } from "../server/fetcher";
 import { runIndex } from "../server/indexer";
 import { FirestoreStore } from "../server/firestore-store";
 import { DHAMMA_SOURCE } from "../server/sources";
+import type { CatalogStore } from "../server/store";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dataDir = join(root, "data");
@@ -104,9 +106,10 @@ await waitForPort(FIRESTORE_PORT, FIRESTORE_HOST, EMULATOR_READY_TIMEOUT_MS);
 log("Firestore emulator ready");
 
 const db = new Firestore({ projectId: "appamada-local" });
-const store = new FirestoreStore(db);
+const booksStore = new FirestoreStore(db, BOOKS_CATALOG.namespace);
+const audioStore = new FirestoreStore(db, AUDIO_CATALOG.namespace);
 const fetcher = new Fetcher({ source: DHAMMA_SOURCE });
-const handler = createAppHandler({ store, fetcher, distDir, caFile });
+const handler = createAppHandler({ books: booksStore, audio: audioStore, fetcher, distDir, caFile });
 
 const httpServer: Server = createHttpServer((req, res) => void handler(req, res));
 const httpsServer: Server = createHttpsServer(tls, (req, res) => void handler(req, res));
@@ -117,62 +120,77 @@ log(`app on http://${lanIp}:${HTTP_PORT} (this Mac: http://127.0.0.1:${HTTP_PORT
 log(`app on https://${lanIp}:${HTTPS_PORT} (this Mac: https://127.0.0.1:${HTTPS_PORT})`);
 log(`install the local CA on other devices from http://${lanIp}:${HTTP_PORT}/tls/ca.crt`);
 
-let indexing = false;
-let nextTimer: NodeJS.Timeout | null = null;
+interface Schedule {
+  catalog: CatalogDefinition;
+  store: CatalogStore;
+  indexing: boolean;
+  timer: NodeJS.Timeout | null;
+}
 
-async function reindex(reason: string): Promise<void> {
-  if (indexing) return log(`skipping ${reason} index: a scan is already running`);
-  indexing = true;
-  log(`index started (${reason})`);
+const schedules: Schedule[] = [
+  { catalog: BOOKS_CATALOG, store: booksStore, indexing: false, timer: null },
+  { catalog: AUDIO_CATALOG, store: audioStore, indexing: false, timer: null },
+];
+
+async function reindex(schedule: Schedule, reason: string): Promise<void> {
+  const { catalog } = schedule;
+  if (schedule.indexing) return log(`${catalog.name}: skipping ${reason} index, a scan is already running`);
+  schedule.indexing = true;
+  log(`${catalog.name}: index started (${reason})`);
   try {
     const result = await runIndex({
-      store,
-      source: DHAMMA_SOURCE,
+      store: schedule.store,
+      source: catalog.source,
+      kind: catalog.kind,
       fetcher,
-      reportDir: join(dataDir, "reports"),
+      reportDir: join(dataDir, "reports", catalog.name),
     });
     const { books, pagesVisited, pagesFailed } = result.report;
     log(
-      `index ${result.report.status} generation ${result.generation}: ${books.listed} listed, ` +
+      `${catalog.name}: index ${result.report.status} generation ${result.generation}: ${books.listed} listed, ` +
         `${pagesVisited} pages (${pagesFailed} failed)`,
     );
   } catch (error) {
-    log(`index failed: ${error instanceof Error ? error.message : String(error)}`);
+    log(`${catalog.name}: index failed: ${error instanceof Error ? error.message : String(error)}`);
   } finally {
-    indexing = false;
+    schedule.indexing = false;
   }
 }
 
-function scheduleIndex(delayMs: number): void {
-  nextTimer = setTimeout(async () => {
-    await reindex("scheduled");
-    if (!shuttingDown) scheduleIndex(INDEX_INTERVAL_MS);
+function scheduleIndex(schedule: Schedule, delayMs: number): void {
+  schedule.timer = setTimeout(async () => {
+    await reindex(schedule, "scheduled");
+    if (!shuttingDown) scheduleIndex(schedule, INDEX_INTERVAL_MS);
   }, delayMs);
 }
 
-const current = await store.currentMeta();
-if (!current) {
-  void reindex("initial").then(() => {
-    if (!shuttingDown) scheduleIndex(INDEX_INTERVAL_MS);
-  });
-} else {
-  const due = Date.parse(current.publishedAt) + INDEX_INTERVAL_MS - Date.now();
-  log(`catalog generation ${current.generation} published ${current.publishedAt}`);
-  scheduleIndex(Math.max(0, due));
+for (const schedule of schedules) {
+  const current = await schedule.store.currentMeta();
+  if (!current) {
+    void reindex(schedule, "initial").then(() => {
+      if (!shuttingDown) scheduleIndex(schedule, INDEX_INTERVAL_MS);
+    });
+  } else {
+    const due = Date.parse(current.publishedAt) + INDEX_INTERVAL_MS - Date.now();
+    log(`${schedule.catalog.name}: generation ${current.generation} published ${current.publishedAt}`);
+    scheduleIndex(schedule, Math.max(0, due));
+  }
 }
 
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
   log(`${signal}: stopping`);
-  if (nextTimer) clearTimeout(nextTimer);
+  for (const schedule of schedules) if (schedule.timer) clearTimeout(schedule.timer);
   httpServer.closeAllConnections();
   httpsServer.closeAllConnections();
   await Promise.all([
     new Promise<void>((resolve) => httpServer.close(() => resolve())),
     new Promise<void>((resolve) => httpsServer.close(() => resolve())),
   ]);
-  if (indexing) log("an index scan was in progress and is abandoned; the published generation is unchanged");
+  for (const schedule of schedules) {
+    if (schedule.indexing) log(`${schedule.catalog.name}: an index scan was in progress and is abandoned; the published generation is unchanged`);
+  }
   emulator.kill("SIGINT");
   const forceKill = setTimeout(() => emulator.kill("SIGKILL"), 60_000);
   await emulatorDone;

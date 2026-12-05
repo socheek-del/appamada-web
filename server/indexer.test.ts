@@ -3,14 +3,18 @@ import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import type { BookRecord } from "./model";
+import type { BookKind, BookRecord } from "./model";
 import { runIndex } from "./indexer";
-import { fetcherFor, pdfRoute, withCatalogSite } from "./testing/catalog-fixture";
+import { audioSourceFor, fetcherFor, pdfRoute, withCatalogSite } from "./testing/catalog-fixture";
 import { MemoryStore } from "./store";
 import type { SourceConfig } from "./sources";
 
-function indexOnce(store: MemoryStore, source: SourceConfig, reportDir: string | null = null) {
-  return runIndex({ store, source, fetcher: fetcherFor(source), reportDir });
+function indexOnce(
+  store: MemoryStore,
+  source: SourceConfig,
+  { kind = "pdf", reportDir = null }: { kind?: BookKind; reportDir?: string | null } = {},
+) {
+  return runIndex({ store, source, kind, fetcher: fetcherFor(source), reportDir });
 }
 
 function byUrlSuffix(books: BookRecord[], suffix: string): BookRecord {
@@ -80,52 +84,68 @@ describe("runIndex first scan", () => {
 
   it("writes a report alongside the published generation", async () => {
     await withCatalogSite(async (site) => {
-      const source = site.source();
       const reportDir = await mkdtemp(join(tmpdir(), "appamada-report-"));
       const store = new MemoryStore();
-      const result = await indexOnce(store, source, reportDir);
+      const result = await indexOnce(store, site.source(), { reportDir });
       assert.ok(result.reportPath?.endsWith(".json"));
       const latest = JSON.parse(await readFile(join(reportDir, "latest.json"), "utf8"));
       assert.equal(latest.status, "published");
+      assert.equal(latest.kind, "pdf");
       assert.equal(latest.generation, 1);
       assert.equal(latest.books.created, 7);
     });
   });
 });
 
-describe("runIndex audio", () => {
-  it("publishes MP3 files beside PDFs, tags each record with its kind, and skips other media", async () => {
+describe("runIndex books and audio are separate indexes", () => {
+  it("keeps MP3 files out of the books index and never probes them", async () => {
     await withCatalogSite(async (site) => {
       const store = new MemoryStore();
       const result = await indexOnce(store, site.source());
       assert.equal(result.published, true);
 
       const books = await store.readGeneration(1);
-      assert.equal(books.length, 9);
-      assert.equal(result.report.books.byKind.pdf, 7);
-      assert.equal(result.report.books.byKind.audio, 2);
-      assert.equal(byUrlSuffix(books, "/MP3Library/Dhamma-Talk-1.mp3").kind, "audio");
-      assert.equal(byUrlSuffix(books, "/File/one.pdf").kind, "pdf");
+      assert.equal(books.length, 7);
+      assert.ok(books.every((book) => book.kind === "pdf"));
+      assert.equal(books.some((book) => book.canonicalUrl.endsWith(".mp3")), false);
+      assert.equal(result.report.books.created, 7);
       assert.equal(result.report.skippedByExtension.wma, 1);
+      assert.equal(site.hits.some((hit) => hit.path.endsWith(".mp3")), false);
+    }, { audio: true });
+  });
+
+  it("publishes MP3 files as their own index and leaves PDFs and unplayable files out", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      const result = await indexOnce(store, audioSourceFor(site), { kind: "audio" });
+      assert.equal(result.published, true);
+      assert.equal(result.report.kind, "audio");
+
+      const talks = await store.readGeneration(1);
+      assert.equal(talks.length, 2);
+      assert.ok(talks.every((talk) => talk.kind === "audio"));
+      const talk = byUrlSuffix(talks, "/MP3Library/Dhamma-Talk-1.mp3");
+      assert.equal(talk.title, "Dhamma Talk One");
+      assert.equal(talk.author, "Ajahn Audio");
 
       const unresolved = result.report.issues.filter((issue) => issue.kind === "unresolved");
       assert.ok(unresolved.some((issue) => issue.url.endsWith("/MP3Library/mislabeled.mp3")));
-      assert.equal(books.some((book) => book.canonicalUrl.endsWith("mislabeled.mp3")), false);
+      assert.equal(talks.some((entry) => entry.canonicalUrl.endsWith("mislabeled.mp3")), false);
     }, { audio: true });
   });
 
   it("revalidates unchanged MP3s with conditional requests and keeps their identities", async () => {
     await withCatalogSite(async (site) => {
-      const source = site.source();
+      const source = audioSourceFor(site);
       const store = new MemoryStore();
-      await indexOnce(store, source);
+      await indexOnce(store, source, { kind: "audio" });
       const before = byUrlSuffix(await store.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
 
       site.hits.length = 0;
-      const second = await indexOnce(store, source);
+      const second = await indexOnce(store, source, { kind: "audio" });
       const talkHit = site.hits.find((hit) => hit.path === "/MP3Library/Dhamma-Talk-1.mp3");
       assert.equal(talkHit?.ifNoneMatch, '"talk-1"');
-      assert.equal(second.report.books.unchanged, 9);
+      assert.equal(second.report.books.unchanged, 2);
       assert.equal(byUrlSuffix(await store.readGeneration(2), "/MP3Library/Dhamma-Talk-1.mp3").id, before.id);
     }, { audio: true });
   });

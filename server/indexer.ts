@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type CrawlResult, type Issue, crawl } from "./crawl";
 import type { Fetcher } from "./fetcher";
-import type { BookRecord } from "./model";
+import type { BookKind, BookRecord } from "./model";
 import { reconcile } from "./reconcile";
 import type { SourceConfig } from "./sources";
 import type { CatalogMeta, CatalogStore } from "./store";
@@ -10,12 +10,14 @@ import type { CatalogMeta, CatalogStore } from "./store";
 export interface IndexOptions {
   store: CatalogStore;
   source: SourceConfig;
+  kind: BookKind;
   fetcher: Fetcher;
   reportDir: string | null;
   now?: () => Date;
 }
 
 export interface IndexReport {
+  kind: BookKind;
   status: "published" | "partial";
   generation: number;
   generatedAt: string;
@@ -35,7 +37,6 @@ export interface IndexReport {
     created: number;
     revised: number;
     unchanged: number;
-    byKind: { pdf: number; audio: number };
   };
   sections: Array<{ section: string; pagesVisited: number; documentLinks: number; uniqueFiles: number }>;
   pages: CrawlResult["pages"];
@@ -52,7 +53,7 @@ export interface IndexResult {
 }
 
 export async function runIndex(options: IndexOptions): Promise<IndexResult> {
-  const { store, source, fetcher } = options;
+  const { store, source, kind, fetcher } = options;
   const started = Date.now();
   const now = options.now ?? (() => new Date());
   const generatedAt = now().toISOString();
@@ -63,12 +64,14 @@ export async function runIndex(options: IndexOptions): Promise<IndexResult> {
 
   const crawled = await crawl({
     source,
+    kind,
     fetcher,
     previous: new Map(previous.map((record) => [record.canonicalUrl, record])),
   });
   const records = reconcile(previous, crawled.observations, generatedAt);
   const published = crawled.complete;
   const report = buildReport({
+    kind,
     crawled,
     records,
     previous,
@@ -105,6 +108,7 @@ function countAvailability(records: BookRecord[]): { listed: number; withdrawn: 
 }
 
 interface BuildInput {
+  kind: BookKind;
   crawled: CrawlResult;
   records: BookRecord[];
   previous: BookRecord[];
@@ -129,8 +133,6 @@ function buildReport(input: BuildInput): IndexReport {
     else unchanged++;
   }
   const missing = records.filter((record) => record.availability === "missing").length;
-  const listedRecords = records.filter((record) => record.availability !== "withdrawn");
-  const audio = listedRecords.filter((record) => record.kind === "audio").length;
 
   const sectionNames = [...new Set(crawled.pages.map((page) => page.section))];
   const sections = sectionNames.map((section) => {
@@ -145,6 +147,7 @@ function buildReport(input: BuildInput): IndexReport {
   });
 
   return {
+    kind: input.kind,
     status: input.published ? "published" : "partial",
     generation: input.generation,
     generatedAt: input.generatedAt,
@@ -164,7 +167,6 @@ function buildReport(input: BuildInput): IndexReport {
       created,
       revised,
       unchanged,
-      byKind: { pdf: listedRecords.length - audio, audio },
     },
     sections,
     pages: crawled.pages,

@@ -53,6 +53,14 @@ export const DHAMMA_SOURCE: SourceConfig = {
   userAgent: "AppamadaIndexer/1.0 (catalog indexer; respectful crawl)",
 };
 
+export const DHAMMA_AUDIO_SOURCE: SourceConfig = {
+  ...DHAMMA_SOURCE,
+  seeds: [
+    { url: "https://www.dhammadownload.com/AudioInEnglish.htm", language: "en" },
+    { url: "https://www.dhammadownload.com/AudioInMyanmar.htm", language: "my" },
+  ],
+};
+
 const PAGE_EXTENSIONS = new Set(["htm", "html", "php", "asp", "aspx"]);
 const AUDIO_EXTENSIONS = new Set(["mp3"]);
 const MEDIA_EXTENSIONS = new Set([

@@ -5,10 +5,13 @@ import { type CatalogMeta, type CatalogStore, type PageAnchor, isListedRecord } 
 const BATCH_LIMIT = 400;
 
 export class FirestoreStore implements CatalogStore {
-  constructor(private readonly db: Firestore) {}
+  constructor(
+    private readonly db: Firestore,
+    private readonly namespace: string = "",
+  ) {}
 
   async currentMeta(): Promise<CatalogMeta | null> {
-    const snapshot = await this.db.doc("catalog/current").get();
+    const snapshot = await this.db.doc(`${this.namespace}catalog/current`).get();
     return snapshot.exists ? (snapshot.data() as CatalogMeta) : null;
   }
 
@@ -31,15 +34,15 @@ export class FirestoreStore implements CatalogStore {
   }
 
   async dropGeneration(generation: number): Promise<void> {
-    await this.db.recursiveDelete(this.db.doc(`generations/${generation}`));
+    await this.db.recursiveDelete(this.db.doc(`${this.namespace}generations/${generation}`));
   }
 
   async publish(meta: CatalogMeta): Promise<void> {
-    await this.db.doc("catalog/current").set(meta);
+    await this.db.doc(`${this.namespace}catalog/current`).set(meta);
   }
 
   async retainFrom(generation: number): Promise<void> {
-    const refs = await this.db.collection("generations").listDocuments();
+    const refs = await this.db.collection(`${this.namespace}generations`).listDocuments();
     for (const ref of refs) {
       if (Number(ref.id) < generation) await this.db.recursiveDelete(ref);
     }
@@ -58,7 +61,7 @@ export class FirestoreStore implements CatalogStore {
   }
 
   private books(generation: number) {
-    return this.db.collection(`generations/${generation}/books`);
+    return this.db.collection(`${this.namespace}generations/${generation}/books`);
   }
 }
 

@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import type { Fetcher } from "./fetcher";
-import { type BookKind, type BookRecord, extensionFor, mediaTypeFor, sortKeyFor } from "./model";
+import { type BookRecord, extensionFor, mediaTypeFor, sortKeyFor } from "./model";
 import type { CatalogStore, PageAnchor } from "./store";
 
 export const DEFAULT_PAGE_SIZE = 50;
@@ -9,7 +9,6 @@ export const MAX_PAGE_SIZE = 100;
 
 export interface BookItem {
   id: string;
-  kind: BookKind;
   title: string;
   author: string | null;
   language: string | null;
@@ -25,7 +24,8 @@ interface Cursor {
 }
 
 export interface ApiOptions {
-  store: CatalogStore;
+  books: CatalogStore;
+  audio: CatalogStore;
   fetcher: Fetcher;
 }
 
@@ -33,13 +33,18 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, optio
   const url = new URL(req.url ?? "/", "http://localhost");
   const method = req.method ?? "GET";
   const parts = url.pathname.split("/").filter(Boolean);
+  const store = parts[0] === "v1" ? catalogStore(parts[1], options) : null;
+  if (!store) return sendJson(res, 404, { error: "not_found" });
+  const base = `/v1/${parts[1]}`;
   try {
-    if (parts[0] !== "v1" || parts.length < 2 || parts[1] !== "books") return sendJson(res, 404, { error: "not_found" });
     if (method !== "GET" && method !== "HEAD") return sendJson(res, 405, { error: "method_not_allowed" }, { Allow: "GET, HEAD" });
-    if (parts.length === 2) return await listBooks(url, res, options);
-    if (parts.length === 3) return await getBook(decodeURIComponent(parts[2]), res, options);
+    if (parts.length === 2) return await listItems(url, res, store, base);
+    if (parts.length === 3) return await getItem(decodeURIComponent(parts[2]), res, store, base);
     if (parts.length === 6 && parts[3] === "revisions" && parts[5] === "content") {
-      return await streamContent(decodeURIComponent(parts[2]), decodeURIComponent(parts[4]), req, res, method === "HEAD", options);
+      return await streamContent(decodeURIComponent(parts[2]), decodeURIComponent(parts[4]), req, res, method === "HEAD", {
+        store,
+        fetcher: options.fetcher,
+      });
     }
     return sendJson(res, 404, { error: "not_found" });
   } catch (error) {
@@ -49,7 +54,13 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, optio
   }
 }
 
-async function listBooks(url: URL, res: ServerResponse, { store }: ApiOptions): Promise<void> {
+function catalogStore(segment: string | undefined, options: ApiOptions): CatalogStore | null {
+  if (segment === "books") return options.books;
+  if (segment === "audio") return options.audio;
+  return null;
+}
+
+async function listItems(url: URL, res: ServerResponse, store: CatalogStore, base: string): Promise<void> {
   const limit = parseLimit(url.searchParams.get("limit"));
   if (limit === null) return sendJson(res, 400, { error: "invalid_limit" });
   const meta = await store.currentMeta();
@@ -73,16 +84,16 @@ async function listBooks(url: URL, res: ServerResponse, { store }: ApiOptions): 
   const nextCursor = rows.length > limit && last
     ? encodeCursor({ generation, sortKey: sortKeyFor(last.title), id: last.id })
     : null;
-  return sendJson(res, 200, { items: page.map(toItem), nextCursor }, { "Cache-Control": "no-cache" });
+  return sendJson(res, 200, { items: page.map((record) => toItem(record, base)), nextCursor }, { "Cache-Control": "no-cache" });
 }
 
-async function getBook(id: string, res: ServerResponse, { store }: ApiOptions): Promise<void> {
+async function getItem(id: string, res: ServerResponse, store: CatalogStore, base: string): Promise<void> {
   const meta = await store.currentMeta();
   if (!meta) return sendJson(res, 503, { error: "catalog_not_ready" }, { "Retry-After": "60" });
   const record = await store.getBook(meta.generation, id);
   if (!record) return sendJson(res, 404, { error: "not_found" });
   if (record.availability === "withdrawn") return sendJson(res, 410, { error: "withdrawn" });
-  return sendJson(res, 200, toItem(record), { "Cache-Control": "no-cache" });
+  return sendJson(res, 200, toItem(record, base), { "Cache-Control": "no-cache" });
 }
 
 async function streamContent(
@@ -91,7 +102,7 @@ async function streamContent(
   req: IncomingMessage,
   res: ServerResponse,
   headOnly: boolean,
-  { store, fetcher }: ApiOptions,
+  { store, fetcher }: { store: CatalogStore; fetcher: Fetcher },
 ): Promise<void> {
   const meta = await store.currentMeta();
   if (!meta) return sendJson(res, 503, { error: "catalog_not_ready" }, { "Retry-After": "60" });
@@ -178,15 +189,14 @@ async function streamContent(
   upstream.pipe(res);
 }
 
-function toItem(record: BookRecord): BookItem {
+function toItem(record: BookRecord, base: string): BookItem {
   return {
     id: record.id,
-    kind: record.kind,
     title: record.title,
     author: record.author,
     language: record.language,
     revision: record.revision,
-    contentUrl: `/v1/books/${encodeURIComponent(record.id)}/revisions/${encodeURIComponent(record.revision)}/content`,
+    contentUrl: `${base}/${encodeURIComponent(record.id)}/revisions/${encodeURIComponent(record.revision)}/content`,
     sourcePage: record.sourcePages[0] ?? record.canonicalUrl,
   };
 }

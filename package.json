@@ -17,6 +17,7 @@
     "test:emulator": "firebase emulators:exec --only firestore --project appamada-local \"node --import tsx --test server/firestore-store.test.ts\"",
     "certs": "sh scripts/make-certs.sh",
     "index": "mkdir -p data/firestore && firebase emulators:exec --only firestore --project appamada-local --import data/firestore --export-on-exit data/firestore \"node --import tsx scripts/index.ts\"",
+    "index:audio": "mkdir -p data/firestore && firebase emulators:exec --only firestore --project appamada-local --import data/firestore --export-on-exit data/firestore \"node --import tsx scripts/index.ts audio\"",
     "local": "node --import tsx scripts/local.ts"
   },
   "dependencies": {

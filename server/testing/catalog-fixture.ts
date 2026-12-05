@@ -66,6 +66,10 @@ export async function withCatalogSite<T>(run: (site: FixtureSite) => Promise<T>,
   }
 }
 
+export function audioSourceFor(site: FixtureSite): SourceConfig {
+  return { ...site.source(), seeds: [{ url: `${site.origin}/AudioInEnglish.htm`, language: "en" }] };
+}
+
 export function fetcherFor(source: SourceConfig, overrides: Partial<FetcherOptions> = {}): Fetcher {
   return new Fetcher({ source, minIntervalMs: 0, backoffMs: 1, sleep: async () => {}, ...overrides });
 }

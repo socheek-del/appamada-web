@@ -21,7 +21,7 @@ async function fixtureRoot(): Promise<{ root: string; parent: string }> {
 }
 
 async function run<T>(options: { distDir: string; caFile?: string }, body: (origin: string) => Promise<T>): Promise<T> {
-  const handler = createAppHandler({ store: new MemoryStore(), fetcher: fetcherFor(DHAMMA_SOURCE), ...options });
+  const handler = createAppHandler({ books: new MemoryStore(), audio: new MemoryStore(), fetcher: fetcherFor(DHAMMA_SOURCE), ...options });
   const server: Server = createServer((req, res) => void handler(req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

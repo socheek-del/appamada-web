@@ -6,12 +6,14 @@ import { sortKeyFor } from "./model";
 import { FirestoreStore } from "./firestore-store";
 import { runIndex } from "./indexer";
 import { type CatalogStore, MemoryStore, type PageAnchor } from "./store";
-import { fetcherFor, withCatalogSite } from "./testing/catalog-fixture";
+import { audioSourceFor, fetcherFor, withCatalogSite } from "./testing/catalog-fixture";
 
 const EMULATOR = process.env.FIRESTORE_EMULATOR_HOST;
 
 async function clear(db: Firestore): Promise<void> {
-  for (const name of ["generations", "catalog"]) await db.recursiveDelete(db.collection(name));
+  for (const name of ["generations", "catalog", "audio-generations", "audio-catalog"]) {
+    await db.recursiveDelete(db.collection(name));
+  }
 }
 
 async function listAll(store: CatalogStore, generation: number, pageSize: number): Promise<BookRecord[]> {
@@ -33,9 +35,9 @@ describe("FirestoreStore against the emulator", { skip: EMULATOR ? false : "run 
       await clear(db);
       const source = site.source();
       const memory = new MemoryStore();
-      await runIndex({ store: memory, source, fetcher: fetcherFor(source), reportDir: null });
+      await runIndex({ store: memory, source, kind: "pdf", fetcher: fetcherFor(source), reportDir: null });
       const firestore = new FirestoreStore(db);
-      const result = await runIndex({ store: firestore, source, fetcher: fetcherFor(source), reportDir: null });
+      const result = await runIndex({ store: firestore, source, kind: "pdf", fetcher: fetcherFor(source), reportDir: null });
       assert.equal(result.published, true);
 
       const meta = await firestore.currentMeta();
@@ -58,7 +60,7 @@ describe("FirestoreStore against the emulator", { skip: EMULATOR ? false : "run 
       await clear(db);
       const source = site.source();
       const memory = new MemoryStore();
-      await runIndex({ store: memory, source, fetcher: fetcherFor(source), reportDir: null });
+      await runIndex({ store: memory, source, kind: "pdf", fetcher: fetcherFor(source), reportDir: null });
       const records = await memory.readGeneration(1);
       const [withdrawn, ...kept] = records;
       const staged = [{ ...withdrawn, availability: "withdrawn" as const }, ...kept];
@@ -80,7 +82,7 @@ describe("FirestoreStore against the emulator", { skip: EMULATOR ? false : "run 
       await clear(db);
       const source = site.source();
       const memory = new MemoryStore();
-      await runIndex({ store: memory, source, fetcher: fetcherFor(source), reportDir: null });
+      await runIndex({ store: memory, source, kind: "pdf", fetcher: fetcherFor(source), reportDir: null });
       const records = await memory.readGeneration(1);
 
       const firestore = new FirestoreStore(db);
@@ -93,5 +95,32 @@ describe("FirestoreStore against the emulator", { skip: EMULATOR ? false : "run 
       assert.equal((await firestore.readGeneration(3)).length, records.length);
       await db.terminate();
     });
+  });
+
+  it("keeps the audio index apart from the books index in the same database", async () => {
+    await withCatalogSite(async (site) => {
+      const db = new Firestore({ projectId: "appamada-local" });
+      await clear(db);
+      const books = new FirestoreStore(db);
+      const audio = new FirestoreStore(db, "audio-");
+      const bookSource = site.source();
+      const audioSource = audioSourceFor(site);
+      await runIndex({ store: books, source: bookSource, kind: "pdf", fetcher: fetcherFor(bookSource), reportDir: null });
+      const booksMeta = await books.currentMeta();
+
+      const first = await runIndex({ store: audio, source: audioSource, kind: "audio", fetcher: fetcherFor(audioSource), reportDir: null });
+      assert.equal(first.published, true);
+      const second = await runIndex({ store: audio, source: audioSource, kind: "audio", fetcher: fetcherFor(audioSource), reportDir: null });
+      assert.equal(second.generation, 2);
+      assert.deepEqual(await books.currentMeta(), booksMeta);
+
+      const talks = await listAll(audio, 2, 1);
+      assert.equal(talks.length, 2);
+      assert.ok(talks.every((talk) => talk.kind === "audio"));
+      const pdfs = await listAll(books, 1, 2);
+      assert.equal(pdfs.length, 7);
+      assert.ok(pdfs.every((book) => book.kind === "pdf"));
+      await db.terminate();
+    }, { audio: true });
   });
 });

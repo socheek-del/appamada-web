@@ -1,6 +1,7 @@
 import { Firestore } from "@google-cloud/firestore";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { AUDIO_CATALOG, BOOKS_CATALOG } from "../server/catalogs";
 import { Fetcher, type Outcome } from "../server/fetcher";
 import type { BookKind, Validators } from "../server/model";
 import { runIndex } from "../server/indexer";
@@ -10,9 +11,11 @@ import { DHAMMA_SOURCE } from "../server/sources";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) {
-  console.error("FIRESTORE_EMULATOR_HOST is not set. Run `npm run index`, which starts the emulator.");
+  console.error("FIRESTORE_EMULATOR_HOST is not set. Run `npm run index` or `npm run index:audio`, which start the emulator.");
   process.exit(1);
 }
+
+const catalog = process.argv[2] === "audio" ? AUDIO_CATALOG : BOOKS_CATALOG;
 
 class LoggingFetcher extends Fetcher {
   private readonly started = Date.now();
@@ -40,15 +43,16 @@ class LoggingFetcher extends Fetcher {
 const db = new Firestore({ projectId: "appamada-local" });
 try {
   const result = await runIndex({
-    store: new FirestoreStore(db),
-    source: DHAMMA_SOURCE,
+    store: new FirestoreStore(db, catalog.namespace),
+    source: catalog.source,
+    kind: catalog.kind,
     fetcher: new LoggingFetcher({ source: DHAMMA_SOURCE }),
-    reportDir: join(root, "data", "reports"),
+    reportDir: join(root, "data", "reports", catalog.name),
   });
   const { books, pagesVisited, pagesFailed, uniqueFileUrls, validatedFiles, issues } = result.report;
   console.log(
-    `${result.report.status} generation ${result.generation}: ${books.listed} listed ` +
-      `(${books.byKind.pdf} PDF, ${books.byKind.audio} audio; ${books.created} new, ${books.revised} revised, ` +
+    `${catalog.name} ${result.report.status} generation ${result.generation}: ${books.listed} listed ` +
+      `(${books.created} new, ${books.revised} revised, ` +
       `${books.unchanged} unchanged, ${books.missing} missing, ${books.withdrawn} withdrawn); ` +
       `${pagesVisited} pages (${pagesFailed} failed), ${uniqueFileUrls} file URLs, ${validatedFiles} validated, ` +
       `${issues.length} issues`,

@@ -7,11 +7,11 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { encodeCursor } from "./api";
 import { createAppHandler } from "./app";
-import type { BookRecord } from "./model";
+import type { BookKind, BookRecord } from "./model";
 import { sortKeyFor } from "./model";
 import { runIndex } from "./indexer";
 import { MemoryStore } from "./store";
-import { fetcherFor, pdfRoute, withCatalogSite } from "./testing/catalog-fixture";
+import { audioSourceFor, fetcherFor, pdfRoute, withCatalogSite } from "./testing/catalog-fixture";
 import { makeMp3, makePdf, type FixtureSite } from "./testing/fixture-site";
 
 interface Running {
@@ -19,10 +19,10 @@ interface Running {
   close(): Promise<void>;
 }
 
-async function serve(store: MemoryStore, site: FixtureSite): Promise<Running> {
+async function serve(store: MemoryStore, site: FixtureSite, audio: MemoryStore = new MemoryStore()): Promise<Running> {
   const distDir = await mkdtemp(join(tmpdir(), "appamada-dist-"));
   const source = site.source();
-  const handler = createAppHandler({ store, fetcher: fetcherFor(source), distDir });
+  const handler = createAppHandler({ books: store, audio, fetcher: fetcherFor(source), distDir });
   const server: Server = createServer((req, res) => void handler(req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as AddressInfo).port;
@@ -35,9 +35,9 @@ async function serve(store: MemoryStore, site: FixtureSite): Promise<Running> {
   };
 }
 
-async function publish(site: FixtureSite, store: MemoryStore): Promise<void> {
-  const source = site.source();
-  const result = await runIndex({ store, source, fetcher: fetcherFor(source), reportDir: null });
+async function publish(site: FixtureSite, store: MemoryStore, kind: BookKind = "pdf"): Promise<void> {
+  const source = kind === "audio" ? audioSourceFor(site) : site.source();
+  const result = await runIndex({ store, source, kind, fetcher: fetcherFor(source), reportDir: null });
   assert.equal(result.published, true);
 }
 
@@ -46,12 +46,12 @@ async function getJson(url: string): Promise<{ status: number; body: any; header
   return { status: response.status, body: await response.json(), headers: response.headers };
 }
 
-async function allBooks(origin: string, limit = 2): Promise<Array<{ id: string; title: string; contentUrl: string }>> {
+async function allBooks(origin: string, limit = 2, catalog: "books" | "audio" = "books"): Promise<Array<{ id: string; title: string; contentUrl: string }>> {
   const items: Array<{ id: string; title: string; contentUrl: string }> = [];
   let cursor: string | null = null;
   do {
     const query = `limit=${limit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
-    const page = await getJson(`${origin}/v1/books?${query}`);
+    const page = await getJson(`${origin}/v1/${catalog}?${query}`);
     assert.equal(page.status, 200);
     items.push(...page.body.items);
     cursor = page.body.nextCursor;
@@ -266,6 +266,25 @@ describe("catalog API", () => {
     });
   });
 
+  it("ignores Range on PDFs and keeps them non-seekable", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      await publish(site, store);
+      const sample = bookFor(await store.readGeneration(1), "/File/Sample%20Book.pdf");
+      const running = await serve(store, site);
+      try {
+        const response = await fetch(`${running.origin}/v1/books/${encodeURIComponent(sample.id)}/revisions/${sample.revision}/content`, {
+          headers: { Range: "bytes=0-9" },
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("accept-ranges"), "none");
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), makePdf("sample"));
+      } finally {
+        await running.close();
+      }
+    });
+  });
+
   it("returns JSON 404 for unknown API paths", async () => {
     await withCatalogSite(async (site) => {
       const store = new MemoryStore();
@@ -282,38 +301,67 @@ describe("catalog API", () => {
 });
 
 describe("catalog API audio", () => {
-  it("lists MP3 files as kind audio beside PDFs and leaves out unplayable files", async () => {
+  it("lists MP3 files at /v1/audio with no kind field and keeps them out of /v1/books", async () => {
     await withCatalogSite(async (site) => {
-      const store = new MemoryStore();
-      await publish(site, store);
-      const books = await store.readGeneration(1);
-      const talk = bookFor(books, "/MP3Library/Dhamma-Talk-1.mp3");
+      const books = new MemoryStore();
+      await publish(site, books);
+      const audio = new MemoryStore();
+      await publish(site, audio, "audio");
+      const talk = bookFor(await audio.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
+      assert.equal((await audio.readGeneration(1)).length, 2);
       assert.equal(talk.kind, "audio");
-      assert.equal(bookFor(books, "/File/Sample%20Book.pdf").kind, "pdf");
-      assert.equal(books.some((book) => book.canonicalUrl.endsWith("/MP3Library/mislabeled.mp3")), false);
+      assert.equal((await books.readGeneration(1)).some((book) => book.kind === "audio"), false);
 
-      const running = await serve(store, site);
+      const running = await serve(books, site, audio);
       try {
-        const page = await getJson(`${running.origin}/v1/books?limit=100`);
-        const item = page.body.items.find((entry: { id: string }) => entry.id === talk.id);
-        assert.equal(item.kind, "audio");
-        assert.equal(item.title, "Dhamma Talk One");
-        const detail = await getJson(`${running.origin}/v1/books/${encodeURIComponent(talk.id)}`);
-        assert.equal(detail.body.kind, "audio");
+        const talks = await allBooks(running.origin, 1, "audio");
+        assert.deepEqual(talks.map((item) => item.title).sort(), ["Dhamma Talk One", "Dhamma Talk Two"]);
+        const item = talks.find((entry) => entry.id === talk.id);
+        assert.ok(item);
+        assert.equal(item.contentUrl, `/v1/audio/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`);
+        assert.equal("kind" in item, false);
+
+        const booksOnly = await allBooks(running.origin, 100, "books");
+        assert.equal(booksOnly.length, 7);
+        assert.equal(booksOnly.some((entry) => entry.id === talk.id), false);
+
+        const misfiled = await getJson(`${running.origin}/v1/books/${encodeURIComponent(talk.id)}`);
+        assert.equal(misfiled.status, 404);
+
+        const detail = await getJson(`${running.origin}/v1/audio/${encodeURIComponent(talk.id)}`);
+        assert.equal(detail.status, 200);
+        assert.equal(detail.body.title, "Dhamma Talk One");
+        assert.equal("kind" in detail.body, false);
       } finally {
         await running.close();
       }
     }, { audio: true });
   });
 
-  it("serves MP3 content with audio/mpeg, byte ranges, and 416 for unsatisfiable ranges", async () => {
+  it("answers 503 on /v1/audio until the audio index publishes, even when books are live", async () => {
     await withCatalogSite(async (site) => {
-      const store = new MemoryStore();
-      await publish(site, store);
-      const talk = bookFor(await store.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
-      const path = `/v1/books/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
+      const books = new MemoryStore();
+      await publish(site, books);
+      const running = await serve(books, site, new MemoryStore());
+      try {
+        const audio = await fetch(`${running.origin}/v1/audio`);
+        assert.equal(audio.status, 503);
+        const booksPage = await fetch(`${running.origin}/v1/books`);
+        assert.equal(booksPage.status, 200);
+      } finally {
+        await running.close();
+      }
+    }, { audio: true });
+  });
+
+  it("serves MP3 content from /v1/audio with audio/mpeg, byte ranges, and 416 for unsatisfiable ranges", async () => {
+    await withCatalogSite(async (site) => {
+      const audio = new MemoryStore();
+      await publish(site, audio, "audio");
+      const talk = bookFor(await audio.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
+      const path = `/v1/audio/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
       const mp3 = makeMp3(20);
-      const running = await serve(store, site);
+      const running = await serve(new MemoryStore(), site, audio);
       try {
         const full = await fetch(running.origin + path);
         assert.equal(full.status, 200);
@@ -348,11 +396,11 @@ describe("catalog API audio", () => {
 
   it("answers 503 when the origin ignores a range and 410 when the MP3 changed length", async () => {
     await withCatalogSite(async (site) => {
-      const store = new MemoryStore();
-      await publish(site, store);
-      const talk = bookFor(await store.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
-      const path = `/v1/books/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
-      const running = await serve(store, site);
+      const audio = new MemoryStore();
+      await publish(site, audio, "audio");
+      const talk = bookFor(await audio.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
+      const path = `/v1/audio/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
+      const running = await serve(new MemoryStore(), site, audio);
       try {
         site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: makeMp3(20), contentType: "audio/mpeg", etag: '"talk-1"', status: 200 });
         const ignored = await fetch(running.origin + path, { headers: { Range: "bytes=0-9" } });
@@ -366,24 +414,5 @@ describe("catalog API audio", () => {
         await running.close();
       }
     }, { audio: true });
-  });
-
-  it("ignores Range on PDFs and keeps them non-seekable", async () => {
-    await withCatalogSite(async (site) => {
-      const store = new MemoryStore();
-      await publish(site, store);
-      const sample = bookFor(await store.readGeneration(1), "/File/Sample%20Book.pdf");
-      const running = await serve(store, site);
-      try {
-        const response = await fetch(`${running.origin}/v1/books/${encodeURIComponent(sample.id)}/revisions/${sample.revision}/content`, {
-          headers: { Range: "bytes=0-9" },
-        });
-        assert.equal(response.status, 200);
-        assert.equal(response.headers.get("accept-ranges"), "none");
-        assert.deepEqual(Buffer.from(await response.arrayBuffer()), makePdf("sample"));
-      } finally {
-        await running.close();
-      }
-    });
   });
 });
