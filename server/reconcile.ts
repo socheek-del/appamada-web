@@ -51,6 +51,7 @@ function fieldsOf(observation: Observation): Omit<BookRecord, "id" | "firstSeen"
     author: observation.author,
     language: observation.language,
     canonicalUrl: observation.url,
+    kind: observation.kind,
     revision: observation.revision,
     byteLength: observation.byteLength,
     validators: observation.validators,

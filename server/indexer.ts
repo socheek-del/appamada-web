@@ -25,11 +25,19 @@ export interface IndexReport {
   pagesFailed: number;
   budgetExhausted: boolean;
   documentLinks: number;
-  uniquePdfUrls: number;
+  uniqueFileUrls: number;
   duplicateLinkOccurrences: number;
-  validatedPdfs: number;
-  books: { listed: number; missing: number; withdrawn: number; created: number; revised: number; unchanged: number };
-  sections: Array<{ section: string; pagesVisited: number; documentLinks: number; uniquePdfs: number }>;
+  validatedFiles: number;
+  books: {
+    listed: number;
+    missing: number;
+    withdrawn: number;
+    created: number;
+    revised: number;
+    unchanged: number;
+    byKind: { pdf: number; audio: number };
+  };
+  sections: Array<{ section: string; pagesVisited: number; documentLinks: number; uniqueFiles: number }>;
   pages: CrawlResult["pages"];
   issues: Issue[];
   skippedByExtension: Record<string, number>;
@@ -121,6 +129,8 @@ function buildReport(input: BuildInput): IndexReport {
     else unchanged++;
   }
   const missing = records.filter((record) => record.availability === "missing").length;
+  const listedRecords = records.filter((record) => record.availability !== "withdrawn");
+  const audio = listedRecords.filter((record) => record.kind === "audio").length;
 
   const sectionNames = [...new Set(crawled.pages.map((page) => page.section))];
   const sections = sectionNames.map((section) => {
@@ -130,7 +140,7 @@ function buildReport(input: BuildInput): IndexReport {
       section,
       pagesVisited: pages.length,
       documentLinks: crawled.pages.filter((page) => page.section === section).reduce((sum, page) => sum + page.documentLinks, 0),
-      uniquePdfs: observed.length,
+      uniqueFiles: observed.length,
     };
   });
 
@@ -144,10 +154,18 @@ function buildReport(input: BuildInput): IndexReport {
     pagesFailed: crawled.pages.filter((page) => page.status === "failed").length,
     budgetExhausted: crawled.budgetExhausted,
     documentLinks: crawled.documentLinks,
-    uniquePdfUrls: crawled.candidates,
+    uniqueFileUrls: crawled.candidates,
     duplicateLinkOccurrences: crawled.documentLinks - crawled.candidates,
-    validatedPdfs: crawled.observations.length,
-    books: { listed: counts.listed, missing, withdrawn: counts.withdrawn, created, revised, unchanged },
+    validatedFiles: crawled.observations.length,
+    books: {
+      listed: counts.listed,
+      missing,
+      withdrawn: counts.withdrawn,
+      created,
+      revised,
+      unchanged,
+      byKind: { pdf: listedRecords.length - audio, audio },
+    },
     sections,
     pages: crawled.pages,
     issues: crawled.issues,

@@ -8,10 +8,21 @@ export interface Validators {
   lastModified: string | null;
 }
 
+export type BookKind = "pdf" | "audio";
+
 export interface FileFacts {
+  kind: BookKind;
   revision: string;
   byteLength: number;
   validators: Validators;
+}
+
+export function mediaTypeFor(kind: BookKind): string {
+  return kind === "audio" ? "audio/mpeg" : "application/pdf";
+}
+
+export function extensionFor(kind: BookKind): string {
+  return kind === "audio" ? "mp3" : "pdf";
 }
 
 export interface BookRecord extends FileFacts {

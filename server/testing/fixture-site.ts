@@ -38,6 +38,13 @@ export function makePdf(text: string): Buffer {
   return Buffer.from(out, "latin1");
 }
 
+export function makeMp3(frames = 20): Buffer {
+  const id3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
+  const frame = Buffer.alloc(417);
+  frame.set([0xff, 0xfb, 0x90, 0x00]);
+  return Buffer.concat([id3, ...Array.from({ length: frames }, () => frame)]);
+}
+
 export class FixtureSite {
   readonly routes = new Map<string, Route>();
   readonly hits: Hit[] = [];
@@ -79,7 +86,7 @@ export class FixtureSite {
       canonicalProtocol: "http:",
       canonicalPort: String(this.port),
       canonicalHost: "127.0.0.1",
-      navigationPages: new Set(["ebook-english.htm", "ebook-myanmar.htm", "abhidhammainenglish.htm", "contact.htm"]),
+      navigationPages: new Set(["ebook-english.htm", "ebook-myanmar.htm", "abhidhammainenglish.htm", "audioinenglish.htm", "contact.htm"]),
       nonAuthorLabels: ["Others titles"],
       maxPages: 100,
       maxDepth: 3,

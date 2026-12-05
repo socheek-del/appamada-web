@@ -93,6 +93,44 @@ describe("runIndex first scan", () => {
   });
 });
 
+describe("runIndex audio", () => {
+  it("publishes MP3 files beside PDFs, tags each record with its kind, and skips other media", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      const result = await indexOnce(store, site.source());
+      assert.equal(result.published, true);
+
+      const books = await store.readGeneration(1);
+      assert.equal(books.length, 9);
+      assert.equal(result.report.books.byKind.pdf, 7);
+      assert.equal(result.report.books.byKind.audio, 2);
+      assert.equal(byUrlSuffix(books, "/MP3Library/Dhamma-Talk-1.mp3").kind, "audio");
+      assert.equal(byUrlSuffix(books, "/File/one.pdf").kind, "pdf");
+      assert.equal(result.report.skippedByExtension.wma, 1);
+
+      const unresolved = result.report.issues.filter((issue) => issue.kind === "unresolved");
+      assert.ok(unresolved.some((issue) => issue.url.endsWith("/MP3Library/mislabeled.mp3")));
+      assert.equal(books.some((book) => book.canonicalUrl.endsWith("mislabeled.mp3")), false);
+    }, { audio: true });
+  });
+
+  it("revalidates unchanged MP3s with conditional requests and keeps their identities", async () => {
+    await withCatalogSite(async (site) => {
+      const source = site.source();
+      const store = new MemoryStore();
+      await indexOnce(store, source);
+      const before = byUrlSuffix(await store.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
+
+      site.hits.length = 0;
+      const second = await indexOnce(store, source);
+      const talkHit = site.hits.find((hit) => hit.path === "/MP3Library/Dhamma-Talk-1.mp3");
+      assert.equal(talkHit?.ifNoneMatch, '"talk-1"');
+      assert.equal(second.report.books.unchanged, 9);
+      assert.equal(byUrlSuffix(await store.readGeneration(2), "/MP3Library/Dhamma-Talk-1.mp3").id, before.id);
+    }, { audio: true });
+  });
+});
+
 describe("runIndex rescans", () => {
   it("revalidates unchanged PDFs with conditional requests and keeps identities", async () => {
     await withCatalogSite(async (site) => {

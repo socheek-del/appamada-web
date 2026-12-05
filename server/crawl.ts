@@ -1,6 +1,6 @@
 import type { Fetcher, Outcome } from "./fetcher";
 import { extractAnchors } from "./html";
-import { type BookRecord, type FileFacts, type Observation, revisionFor } from "./model";
+import { type BookKind, type BookRecord, type FileFacts, type Observation, revisionFor } from "./model";
 import {
   type Language,
   type SourceConfig,
@@ -37,6 +37,7 @@ interface CandidateRef {
 interface Candidate {
   url: URL;
   key: string;
+  kind: BookKind;
   refs: CandidateRef[];
 }
 
@@ -138,14 +139,18 @@ export async function crawl(options: CrawlOptions): Promise<CrawlResult> {
         }
         documentLinks++;
         pageDocumentLinks++;
-        addCandidate(candidates, canonical, { page: item.key, label: anchor.text, context: item.context });
+        addCandidate(candidates, canonical, kind === "audio" ? "audio" : "pdf", {
+          page: item.key,
+          label: anchor.text,
+          context: item.context,
+        });
       }
     } else if (outcome.kind === "open") {
       await outcome.response.body?.cancel();
     } else if (outcome.kind === "document") {
       documentLinks++;
       pageDocumentLinks++;
-      addCandidate(candidates, canonicalize(outcome.url, source), { page: item.key, label: "", context: item.context });
+      addCandidate(candidates, canonicalize(outcome.url, source), "pdf", { page: item.key, label: "", context: item.context });
     } else if (outcome.kind === "failed") {
       issues.push({ kind: outcome.transient ? "failure" : "unresolved", url: item.key, page: null, reason: outcome.reason });
       if (outcome.transient) transientIssues = true;
@@ -219,9 +224,9 @@ function usableLabel(label: string, source: SourceConfig): string | null {
   return label;
 }
 
-function addCandidate(candidates: Map<string, Candidate>, url: URL, ref: CandidateRef): void {
+function addCandidate(candidates: Map<string, Candidate>, url: URL, kind: BookKind, ref: CandidateRef): void {
   const key = canonicalKey(url);
-  const candidate = candidates.get(key) ?? { url, key, refs: [] };
+  const candidate = candidates.get(key) ?? { url, key, kind, refs: [] };
   candidate.refs.push(ref);
   candidates.set(key, candidate);
 }
@@ -234,10 +239,10 @@ interface ResolvedCandidate {
 
 async function resolveCandidate(candidate: Candidate, options: CrawlOptions): Promise<ResolvedCandidate> {
   const before = options.previous.get(candidate.key);
-  const outcome = await options.fetcher.probe(candidate.url, before?.validators ?? null);
+  const outcome = await options.fetcher.probe(candidate.url, before?.validators ?? null, candidate.kind);
 
-  if (outcome.kind === "pdf") {
-    const file: FileFacts = {
+  if (outcome.kind === "probed") {
+    const file: Omit<FileFacts, "kind"> = {
       revision: revisionFor(outcome.fingerprint),
       byteLength: outcome.byteLength,
       validators: outcome.validators,
@@ -262,17 +267,18 @@ async function resolveCandidate(candidate: Candidate, options: CrawlOptions): Pr
       transient: outcome.transient,
     };
   }
-  const reason = outcome.kind === "unsupported" ? outcome.reason : "not a PDF";
+  const reason = outcome.kind === "unsupported" ? outcome.reason : "unexpected response";
   return { issue: { kind: "unresolved", url: candidate.key, page: candidate.refs[0].page, reason }, transient: false };
 }
 
-function observationFor(candidate: Candidate, file: FileFacts): Observation {
+function observationFor(candidate: Candidate, file: Omit<FileFacts, "kind">): Observation {
   const labels = unique(candidate.refs.map((ref) => ref.label.replace(/\s+/g, " ").trim()).filter(Boolean));
   const title = labels.sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0))[0]
     ?? displayFilename(candidate.url.pathname).replace(/\s+/g, " ").trim();
   const first = candidate.refs[0];
   return {
     url: candidate.key,
+    kind: candidate.kind,
     revision: file.revision,
     byteLength: file.byteLength,
     validators: file.validators,

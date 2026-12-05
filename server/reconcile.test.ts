@@ -13,6 +13,7 @@ const R2 = revisionFor(sha256Hex("second"));
 function obs(url: string, revision: string, overrides: Partial<Observation> = {}): Observation {
   return {
     url,
+    kind: "pdf",
     revision,
     byteLength: 100,
     validators: { etag: null, lastModified: null },

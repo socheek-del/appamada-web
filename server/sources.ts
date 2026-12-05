@@ -54,15 +54,16 @@ export const DHAMMA_SOURCE: SourceConfig = {
 };
 
 const PAGE_EXTENSIONS = new Set(["htm", "html", "php", "asp", "aspx"]);
+const AUDIO_EXTENSIONS = new Set(["mp3"]);
 const MEDIA_EXTENSIONS = new Set([
   "jpg", "jpeg", "gif", "png", "bmp", "webp", "ico", "svg",
   "css", "js", "json", "xml",
-  "mp3", "m4a", "wav", "wma", "ogg", "mp4", "avi", "mpg", "mpeg", "wmv", "flv", "mov", "swf",
+  "m4a", "wav", "wma", "ogg", "mp4", "avi", "mpg", "mpeg", "wmv", "flv", "mov", "swf",
   "zip", "rar", "7z", "exe", "dmg",
   "doc", "docx", "xls", "xlsx", "ppt", "pptx", "epub", "txt",
 ]);
 
-export type LinkKind = "page" | "document" | "skip";
+export type LinkKind = "page" | "document" | "audio" | "skip";
 
 export function isAllowedHost(hostname: string, config: SourceConfig): boolean {
   return config.allowedHosts.includes(hostname.toLowerCase());
@@ -77,6 +78,7 @@ export function fileExtension(pathname: string): string {
 export function classifyLink(url: URL): LinkKind {
   const extension = fileExtension(url.pathname);
   if (PAGE_EXTENSIONS.has(extension)) return "page";
+  if (AUDIO_EXTENSIONS.has(extension)) return "audio";
   if (MEDIA_EXTENSIONS.has(extension)) return "skip";
   return "document";
 }
@@ -124,5 +126,5 @@ export function canonicalKey(url: URL): string {
 }
 
 export function displayFilename(pathname: string): string {
-  return decodeSegment(pathname.split("/").pop() ?? "").replace(/\.pdf$/i, "");
+  return decodeSegment(pathname.split("/").pop() ?? "").replace(/\.(pdf|mp3)$/i, "");
 }

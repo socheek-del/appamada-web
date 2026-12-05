@@ -2,7 +2,7 @@ import { Firestore } from "@google-cloud/firestore";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { Fetcher, type Outcome } from "../server/fetcher";
-import type { Validators } from "../server/model";
+import type { BookKind, Validators } from "../server/model";
 import { runIndex } from "../server/indexer";
 import { FirestoreStore } from "../server/firestore-store";
 import { DHAMMA_SOURCE } from "../server/sources";
@@ -22,8 +22,8 @@ class LoggingFetcher extends Fetcher {
     return this.logged("page", url, () => super.page(url));
   }
 
-  override probe(url: URL, validators: Validators | null): Promise<Outcome> {
-    return this.logged("probe", url, () => super.probe(url, validators));
+  override probe(url: URL, validators: Validators | null, fileKind: BookKind): Promise<Outcome> {
+    return this.logged("probe", url, () => super.probe(url, validators, fileKind));
   }
 
   private async logged(kind: string, url: URL, run: () => Promise<Outcome>): Promise<Outcome> {
@@ -31,7 +31,7 @@ class LoggingFetcher extends Fetcher {
     const outcome = await run();
     this.requests++;
     const elapsed = ((Date.now() - this.started) / 1000).toFixed(0);
-    const detail = outcome.kind === "pdf" ? ` ${outcome.byteLength}B` : outcome.kind === "failed" ? ` ${outcome.reason}` : "";
+    const detail = outcome.kind === "probed" ? ` ${outcome.byteLength}B` : outcome.kind === "failed" ? ` ${outcome.reason}` : "";
     console.log(`[${elapsed}s #${this.requests}] ${kind} ${outcome.kind} ${Date.now() - began}ms ${url.href}${detail}`);
     return outcome;
   }
@@ -45,12 +45,13 @@ try {
     fetcher: new LoggingFetcher({ source: DHAMMA_SOURCE }),
     reportDir: join(root, "data", "reports"),
   });
-  const { books, pagesVisited, pagesFailed, uniquePdfUrls, validatedPdfs, issues } = result.report;
+  const { books, pagesVisited, pagesFailed, uniqueFileUrls, validatedFiles, issues } = result.report;
   console.log(
     `${result.report.status} generation ${result.generation}: ${books.listed} listed ` +
-      `(${books.created} new, ${books.revised} revised, ${books.unchanged} unchanged, ` +
-      `${books.missing} missing, ${books.withdrawn} withdrawn); ${pagesVisited} pages (${pagesFailed} failed), ` +
-      `${uniquePdfUrls} PDF URLs, ${validatedPdfs} validated, ${issues.length} issues`,
+      `(${books.byKind.pdf} PDF, ${books.byKind.audio} audio; ${books.created} new, ${books.revised} revised, ` +
+      `${books.unchanged} unchanged, ${books.missing} missing, ${books.withdrawn} withdrawn); ` +
+      `${pagesVisited} pages (${pagesFailed} failed), ${uniqueFileUrls} file URLs, ${validatedFiles} validated, ` +
+      `${issues.length} issues`,
   );
   if (result.reportPath) console.log(`report: ${result.reportPath}`);
   process.exitCode = result.published ? 0 : 2;

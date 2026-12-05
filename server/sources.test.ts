@@ -22,9 +22,11 @@ describe("classifyLink", () => {
     assert.equal(classifyLink(new URL("https://dhammadownload.com/File/download")), "document");
   });
 
-  it("skips media, scripts and archives", () => {
+  it("classifies mp3 as audio and skips other media, scripts and archives", () => {
+    assert.equal(classifyLink(new URL("https://dhammadownload.com/audio/track.mp3")), "audio");
+    assert.equal(classifyLink(new URL("https://dhammadownload.com/audio/track.MP3")), "audio");
     assert.equal(classifyLink(new URL("https://dhammadownload.com/img/pic.JPG")), "skip");
-    assert.equal(classifyLink(new URL("https://dhammadownload.com/audio/track.mp3")), "skip");
+    assert.equal(classifyLink(new URL("https://dhammadownload.com/audio/track.wma")), "skip");
     assert.equal(classifyLink(new URL("https://dhammadownload.com/x/y.zip")), "skip");
   });
 });
@@ -74,6 +76,7 @@ describe("isAllowedHost", () => {
 describe("displayFilename", () => {
   it("decodes the filename and drops the PDF extension", () => {
     assert.equal(displayFilename("/File/Sample%20Book.pdf"), "Sample Book");
+    assert.equal(displayFilename("/MP3Library/Dhamma%20Talk.mp3"), "Dhamma Talk");
   });
 
   it("keeps undecodable names as written", () => {

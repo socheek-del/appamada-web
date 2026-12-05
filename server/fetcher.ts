@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { decodeBody } from "./html";
-import type { Validators } from "./model";
+import type { BookKind, Validators } from "./model";
 import { type SourceConfig, isAllowedHost } from "./sources";
 
 export type Outcome =
   | { kind: "html"; url: URL; html: string }
   | { kind: "document"; url: URL }
-  | { kind: "pdf"; url: URL; fingerprint: string; byteLength: number; validators: Validators }
+  | { kind: "probed"; url: URL; fingerprint: string; byteLength: number; validators: Validators }
   | { kind: "open"; url: URL; response: Response }
   | { kind: "notModified"; url: URL }
   | { kind: "unsupported"; url: URL; reason: string }
@@ -98,27 +98,24 @@ export class Fetcher {
     });
   }
 
-  probe(url: URL, validators: Validators | null): Promise<Outcome> {
+  probe(url: URL, validators: Validators | null, fileKind: BookKind): Promise<Outcome> {
     return this.withRetries(url, async () => {
       const head = await this.fetchSlice(url, `bytes=0-${PROBE_BYTES - 1}`, conditionalHeaders(validators));
       if (head.kind !== "slice") return head;
-      if (!head.bytes.includes("%PDF-")) return { kind: "unsupported", url: head.url, reason: "not a PDF" };
+      if (!hasSignature(fileKind, head.bytes)) return { kind: "unsupported", url: head.url, reason: `not ${NAME_OF[fileKind]}` };
+      if (fileKind === "audio") return probed(head, null);
       const tail = await this.fetchSlice(url, `bytes=-${PROBE_BYTES}`, {});
       if (tail.kind !== "slice") return tail;
       if (tail.total !== head.total) return failed(head.url, "file changed while probing", true);
       if (!tail.bytes.includes("%%EOF")) return failed(head.url, "PDF has no end-of-file marker", false);
-      const fingerprint = createHash("sha256")
-        .update(`${head.total}\n${head.validators.etag ?? ""}\n${head.validators.lastModified ?? ""}\n`)
-        .update(head.bytes)
-        .update(tail.bytes)
-        .digest("hex");
-      return { kind: "pdf", url: head.url, fingerprint, byteLength: head.total, validators: head.validators };
+      return probed(head, tail.bytes);
     });
   }
 
-  openPdf(url: URL, signal?: AbortSignal): Promise<Outcome> {
+  openFile(url: URL, signal?: AbortSignal, range?: string): Promise<Outcome> {
     return this.withRetries(url, async () => {
-      const response = await this.send(url, { accept: ASSET_ACCEPT }, this.assetTimeoutMs, signal);
+      const headers: Record<string, string> = range ? { accept: ASSET_ACCEPT, range } : { accept: ASSET_ACCEPT };
+      const response = await this.send(url, headers, this.assetTimeoutMs, signal);
       const failure = await this.failureFor(response, url);
       if (failure) return failure;
       if (!response.body) return failed(url, "empty response", true);
@@ -249,6 +246,34 @@ function totalFromContentRange(header: string | null): number | null {
 
 function isPdfBytes(bytes: Uint8Array): boolean {
   return Buffer.from(bytes.subarray(0, PROBE_BYTES)).includes("%PDF-");
+}
+
+const NAME_OF: Record<BookKind, string> = { pdf: "a PDF", audio: "an MP3" };
+
+function hasSignature(fileKind: BookKind, head: Buffer): boolean {
+  return fileKind === "pdf" ? head.includes("%PDF-") : isMp3Head(head);
+}
+
+function isMp3Head(head: Buffer): boolean {
+  if (head.subarray(0, 3).toString("latin1") === "ID3") return true;
+  for (let i = 0; i + 1 < head.length; i++) {
+    if (head[i] === 0xff && (head[i + 1] & 0xe6) === 0xe2) return true;
+  }
+  return false;
+}
+
+function probed(head: Slice, tail: Buffer | null): Outcome {
+  const hash = createHash("sha256")
+    .update(`${head.total}\n${head.validators.etag ?? ""}\n${head.validators.lastModified ?? ""}\n`)
+    .update(head.bytes);
+  if (tail) hash.update(tail);
+  return {
+    kind: "probed",
+    url: head.url,
+    fingerprint: hash.digest("hex"),
+    byteLength: head.total,
+    validators: head.validators,
+  };
 }
 
 async function readBounded(response: Response, limit: number): Promise<Uint8Array | null> {

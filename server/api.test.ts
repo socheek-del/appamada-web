@@ -12,7 +12,7 @@ import { sortKeyFor } from "./model";
 import { runIndex } from "./indexer";
 import { MemoryStore } from "./store";
 import { fetcherFor, pdfRoute, withCatalogSite } from "./testing/catalog-fixture";
-import { makePdf, type FixtureSite } from "./testing/fixture-site";
+import { makeMp3, makePdf, type FixtureSite } from "./testing/fixture-site";
 
 interface Running {
   origin: string;
@@ -274,6 +274,113 @@ describe("catalog API", () => {
         const response = await getJson(`${running.origin}/v1/nope`);
         assert.equal(response.status, 404);
         assert.equal(response.body.error, "not_found");
+      } finally {
+        await running.close();
+      }
+    });
+  });
+});
+
+describe("catalog API audio", () => {
+  it("lists MP3 files as kind audio beside PDFs and leaves out unplayable files", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      await publish(site, store);
+      const books = await store.readGeneration(1);
+      const talk = bookFor(books, "/MP3Library/Dhamma-Talk-1.mp3");
+      assert.equal(talk.kind, "audio");
+      assert.equal(bookFor(books, "/File/Sample%20Book.pdf").kind, "pdf");
+      assert.equal(books.some((book) => book.canonicalUrl.endsWith("/MP3Library/mislabeled.mp3")), false);
+
+      const running = await serve(store, site);
+      try {
+        const page = await getJson(`${running.origin}/v1/books?limit=100`);
+        const item = page.body.items.find((entry: { id: string }) => entry.id === talk.id);
+        assert.equal(item.kind, "audio");
+        assert.equal(item.title, "Dhamma Talk One");
+        const detail = await getJson(`${running.origin}/v1/books/${encodeURIComponent(talk.id)}`);
+        assert.equal(detail.body.kind, "audio");
+      } finally {
+        await running.close();
+      }
+    }, { audio: true });
+  });
+
+  it("serves MP3 content with audio/mpeg, byte ranges, and 416 for unsatisfiable ranges", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      await publish(site, store);
+      const talk = bookFor(await store.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
+      const path = `/v1/books/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
+      const mp3 = makeMp3(20);
+      const running = await serve(store, site);
+      try {
+        const full = await fetch(running.origin + path);
+        assert.equal(full.status, 200);
+        assert.equal(full.headers.get("content-type"), "audio/mpeg");
+        assert.equal(full.headers.get("accept-ranges"), "bytes");
+        assert.match(full.headers.get("content-disposition") ?? "", /filename\*=UTF-8''Dhamma%20Talk%20One\.mp3/);
+        assert.deepEqual(Buffer.from(await full.arrayBuffer()), mp3);
+
+        const head = await fetch(running.origin + path, { headers: { Range: "bytes=0-9" } });
+        assert.equal(head.status, 206);
+        assert.equal(head.headers.get("content-range"), `bytes 0-9/${mp3.length}`);
+        assert.equal(head.headers.get("content-length"), "10");
+        assert.deepEqual(Buffer.from(await head.arrayBuffer()), mp3.subarray(0, 10));
+
+        const suffix = await fetch(running.origin + path, { headers: { Range: "bytes=-4" } });
+        assert.equal(suffix.status, 206);
+        assert.equal(suffix.headers.get("content-range"), `bytes ${mp3.length - 4}-${mp3.length - 1}/${mp3.length}`);
+        assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), mp3.subarray(mp3.length - 4));
+
+        const open = await fetch(running.origin + path, { headers: { Range: "bytes=100-" } });
+        assert.equal(open.status, 206);
+        assert.deepEqual(Buffer.from(await open.arrayBuffer()), mp3.subarray(100));
+
+        const unsatisfiable = await fetch(running.origin + path, { headers: { Range: `bytes=${mp3.length}-` } });
+        assert.equal(unsatisfiable.status, 416);
+        assert.equal(unsatisfiable.headers.get("content-range"), `bytes */${mp3.length}`);
+      } finally {
+        await running.close();
+      }
+    }, { audio: true });
+  });
+
+  it("answers 503 when the origin ignores a range and 410 when the MP3 changed length", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      await publish(site, store);
+      const talk = bookFor(await store.readGeneration(1), "/MP3Library/Dhamma-Talk-1.mp3");
+      const path = `/v1/books/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
+      const running = await serve(store, site);
+      try {
+        site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: makeMp3(20), contentType: "audio/mpeg", etag: '"talk-1"', status: 200 });
+        const ignored = await fetch(running.origin + path, { headers: { Range: "bytes=0-9" } });
+        assert.equal(ignored.status, 503);
+
+        site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: makeMp3(5), contentType: "audio/mpeg", etag: '"talk-1b"' });
+        const changed = await fetch(running.origin + path, { headers: { Range: "bytes=0-9" } });
+        assert.equal(changed.status, 410);
+        assert.equal(((await changed.json()) as { error: string }).error, "revision_changed_at_source");
+      } finally {
+        await running.close();
+      }
+    }, { audio: true });
+  });
+
+  it("ignores Range on PDFs and keeps them non-seekable", async () => {
+    await withCatalogSite(async (site) => {
+      const store = new MemoryStore();
+      await publish(site, store);
+      const sample = bookFor(await store.readGeneration(1), "/File/Sample%20Book.pdf");
+      const running = await serve(store, site);
+      try {
+        const response = await fetch(`${running.origin}/v1/books/${encodeURIComponent(sample.id)}/revisions/${sample.revision}/content`, {
+          headers: { Range: "bytes=0-9" },
+        });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("accept-ranges"), "none");
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), makePdf("sample"));
       } finally {
         await running.close();
       }
