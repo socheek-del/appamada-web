@@ -1,6 +1,6 @@
 import type { Fetcher, Outcome } from "./fetcher";
 import { extractAnchors } from "./html";
-import { type BookKind, type BookRecord, type FileFacts, type Observation, revisionFor } from "./model";
+import { type BookKind, type BookRecord, type FileFacts, type Observation, revisionFor, sha256Hex } from "./model";
 import {
   type Language,
   type SourceConfig,
@@ -243,8 +243,13 @@ interface ResolvedCandidate {
 }
 
 async function resolveCandidate(candidate: Candidate, options: CrawlOptions): Promise<ResolvedCandidate> {
+  if (candidate.kind === "audio") {
+    const file: Omit<FileFacts, "kind"> = { revision: revisionFor(sha256Hex(candidate.key)), byteLength: null, validators: null };
+    return { observation: observationFor(candidate, file), transient: false };
+  }
+
   const before = options.previous.get(candidate.key);
-  const outcome = await options.fetcher.probe(candidate.url, before?.validators ?? null, candidate.kind);
+  const outcome = await options.fetcher.probe(candidate.url, before?.validators ?? null);
 
   if (outcome.kind === "probed") {
     const file: Omit<FileFacts, "kind"> = {

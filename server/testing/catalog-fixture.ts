@@ -48,11 +48,9 @@ function installAudio(site: FixtureSite): void {
     <a href="/MP3Library/Dhamma-Talk-1.mp3">Dhamma Talk One</a>
     <a href="/MP3Library/Dhamma%20Talk%202.mp3">Dhamma Talk Two</a>
     <a href="/MP3Library/notes.wma">Notes</a>
-    <a href="/MP3Library/mislabeled.mp3">Mislabeled</a>
   `));
   site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: makeMp3(20), contentType: "audio/mpeg", etag: '"talk-1"' });
   site.set("/MP3Library/Dhamma%20Talk%202.mp3", { body: makeMp3(30), contentType: "audio/mpeg", etag: '"talk-2"' });
-  site.set("/MP3Library/mislabeled.mp3", { body: "<html>not audio</html>", contentType: "text/html" });
 }
 
 export async function withCatalogSite<T>(run: (site: FixtureSite) => Promise<T>, options: CatalogOptions = {}): Promise<T> {

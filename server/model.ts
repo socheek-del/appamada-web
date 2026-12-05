@@ -13,8 +13,8 @@ export type BookKind = "pdf" | "audio";
 export interface FileFacts {
   kind: BookKind;
   revision: string;
-  byteLength: number;
-  validators: Validators;
+  byteLength: number | null;
+  validators: Validators | null;
 }
 
 export function mediaTypeFor(kind: BookKind): string {

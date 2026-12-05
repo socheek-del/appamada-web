@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { decodeBody } from "./html";
-import type { BookKind, Validators } from "./model";
+import type { Validators } from "./model";
 import { type SourceConfig, isAllowedHost } from "./sources";
 
 export type Outcome =
@@ -98,12 +98,11 @@ export class Fetcher {
     });
   }
 
-  probe(url: URL, validators: Validators | null, fileKind: BookKind): Promise<Outcome> {
+  probe(url: URL, validators: Validators | null): Promise<Outcome> {
     return this.withRetries(url, async () => {
       const head = await this.fetchSlice(url, `bytes=0-${PROBE_BYTES - 1}`, conditionalHeaders(validators));
       if (head.kind !== "slice") return head;
-      if (!hasSignature(fileKind, head.bytes)) return { kind: "unsupported", url: head.url, reason: `not ${NAME_OF[fileKind]}` };
-      if (fileKind === "audio") return probed(head, null);
+      if (!isPdfBytes(head.bytes)) return { kind: "unsupported", url: head.url, reason: "not a PDF" };
       const tail = await this.fetchSlice(url, `bytes=-${PROBE_BYTES}`, {});
       if (tail.kind !== "slice") return tail;
       if (tail.total !== head.total) return failed(head.url, "file changed while probing", true);
@@ -248,25 +247,11 @@ function isPdfBytes(bytes: Uint8Array): boolean {
   return Buffer.from(bytes.subarray(0, PROBE_BYTES)).includes("%PDF-");
 }
 
-const NAME_OF: Record<BookKind, string> = { pdf: "a PDF", audio: "an MP3" };
-
-function hasSignature(fileKind: BookKind, head: Buffer): boolean {
-  return fileKind === "pdf" ? head.includes("%PDF-") : isMp3Head(head);
-}
-
-function isMp3Head(head: Buffer): boolean {
-  if (head.subarray(0, 3).toString("latin1") === "ID3") return true;
-  for (let i = 0; i + 1 < head.length; i++) {
-    if (head[i] === 0xff && (head[i + 1] & 0xe6) === 0xe2) return true;
-  }
-  return false;
-}
-
-function probed(head: Slice, tail: Buffer | null): Outcome {
+function probed(head: Slice, tail: Buffer): Outcome {
   const hash = createHash("sha256")
     .update(`${head.total}\n${head.validators.etag ?? ""}\n${head.validators.lastModified ?? ""}\n`)
-    .update(head.bytes);
-  if (tail) hash.update(tail);
+    .update(head.bytes)
+    .update(tail);
   return {
     kind: "probed",
     url: head.url,

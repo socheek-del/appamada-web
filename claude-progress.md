@@ -1,5 +1,7 @@
 # Session record
 
+2026-12-05 · Audio is basics only. The audio index stores each MP3 link with its title, artist, language, source page and a revision from the canonical URL, and never requests the file during indexing. `/v1/audio` relays the origin's Range answers instead of checking them. Fixture acceptance and tests pass, and the LAN server restarted at 08:25 UTC on this code. Audio publishes after its listing crawl.
+
 2026-12-05 · Replaced the download-based indexer with URL identity and byte-range probes, then ran a full real-site scan. Run 4 published generation 1 with 2439 books and a reconciled candidate count. Run 5 (conditional rescan) left all 2439 books unchanged, and an interrupted scan left the published generation intact. Index and api pass.
 
 Split audio into its own catalog. MP3 talks index separately with their own generations, identities and API (`/v1/audio`), and the Books list is PDF-only. A separate Audio tab lists talks with Play (in-app, seeking by byte range) and Download (the complete file, identical bytes). The acceptance scenario passes on the fixture. The LAN server restarted at 07:18 UTC on this build. Books generation 2 is served. Audio has no published generation yet, so its initial scan started on restart, and `/v1/audio` answers 503 with Retry-After 60 until it publishes. Reader remains open; it needs a physical device.
@@ -54,9 +56,19 @@ History of real-site runs (logs in data/logs/):
 - The books crawl still follows the audio navigation pages (AudioInEnglish.htm and AudioInMyanmar.htm), which the ebook seeds link to. Run 4 reached 227 PDF links through 107 audio-related pages, so excluding them would drop real books. No crawl change.
 - The audio crawl likewise follows ebook pages to find artist listings.
 
+### Audio basics only (this session)
+
+- The audio index stores each MP3 link with its title, artist, language, source page and a revision derived from the canonical URL. Indexing never requests the MP3 files. `/v1/audio` relays the origin's Range answers (206, or a full 200 when the origin ignores the range). An origin 416 becomes 410 `source_unavailable`. The length check and the 416 computation are gone.
+- `npm test`: 67 passed, 0 failed. The three audio probe tests in `fetcher.test.ts` are removed. Indexer tests assert that no MP3 is requested on publish or rescan and that identities hold across rescans. API tests assert 206 relayed from the origin, 410 for an origin 416, and a full 200 relayed when the origin ignores a range. The audio fixture no longer contains `mislabeled.mp3`, since audio is no longer validated.
+- `npm run typecheck`: exit 0.
+- Fixture acceptance: `node --import tsx data/verify/serve.ts`, then `NODE_PATH=/opt/homebrew/lib/node_modules node data/verify/check.cjs`. Exit 0. Books 7, audio 2, duration 600, seekedTo 300, range responses `206 bytes=0-`, `206 bytes=4784128-`, `206 bytes=4882432-`, consoleErrors 0.
+- Origin check: `curl -H "Range: bytes=0-99"` on a real talk returned `206 Partial Content`, `Content-Range: bytes 0-99/67374986`, `Accept-Ranges: bytes`. Origin range support for MP3 is confirmed.
+- LAN server restarted at 08:25 UTC on this code. Log: data/logs/local-server-6.log. Books generation 2 is still served. Its scheduled rescan started at boot because six hours had passed since 02:02 UTC. The audio initial scan started at 08:26:03 UTC.
+
 ### Audio initial scan
 
-- Started at 07:18 UTC by the restart, because no audio generation was published. It probes each new MP3 once, paced at 750 ms per host, so it runs for hours. Stopping the server publishes nothing. Log: data/logs/local-server-4.log.
+- Restarted at 08:26 UTC on the basics-only code. Its crawl reads listing and artist pages only, so it does not wait on MP3 bytes. Log: data/logs/local-server-6.log.
+- Earlier scans probed each MP3 and never published (see below).
 - The background task was stopped with SIGTERM at 07:48 UTC by its 30-minute limit. The scan was abandoned with nothing published. Restarted at 07:48:38 UTC with a 2-hour limit, so the scan is cut off at about 09:48 UTC if it has not published. Log: data/logs/local-server-5.log.
 
 ## End-of-file investigation (12 candidates)
@@ -75,7 +87,7 @@ History of real-site runs (logs in data/logs/):
 - Local server running with `npm run local`: http://192.168.1.106:8080 and https://192.168.1.106:8443 on the LAN; http://127.0.0.1:8080 and https://127.0.0.1:8443 on this Mac.
 - CA certificate for other devices: http://192.168.1.106:8080/tls/ca.crt. Install it on each device before the HTTPS address is trusted. The LAN IP is part of the certificate, so a different IP needs new certificates.
 - Books: catalog generation 2 (2439 books). Its next rescan is due around 08:02 UTC, six hours after its 02:02 UTC publish.
-- Audio: no published generation yet. The initial scan started at 07:18 UTC. Each catalog rescans every 6 hours after it publishes. Log: data/logs/local-server-4.log.
+- Audio: no published generation yet. The initial scan started at 08:26 UTC on the basics-only code. Each catalog rescans every 6 hours after it publishes. Log: data/logs/local-server-6.log.
 
 ## Known issues
 
@@ -93,10 +105,10 @@ History of real-site runs (logs in data/logs/):
 - The GitHub Pages workflow cannot serve /v1. Do not merge to main.
 - Java 21 is needed for firebase-tools above 14.27.0. This Mac runs Java 19 and firebase-tools is pinned to 14.27.0.
 - Audio is streamed only. It is not kept for offline use, so Play needs a connection.
-- The audio fingerprint covers the length, validators and the first 1 KiB. A change past that slice that keeps length and validators is not detected.
+- Audio has no content check. A file that changes at the origin is served as it now is, and its revision does not change. Audio scans read listing and artist pages only.
 - WMA and MP4 links are not indexed. The earlier scan skipped 1506 WMA and 16235 MP4 links.
 - The LAN server runs as a background task with a time limit (30 minutes by default, 2 hours at most). A longer audio scan is abandoned when the limit is reached, so it must run under a process the user controls (for example tmux or launchd) to finish.
-- The real-site audio scan is running and unverified. Each MP3 costs one probe paced at 750 ms per host, so every 1000 files adds about 12 minutes. No audio is served until that scan completes and publishes.
+- The real-site audio scan is running and unverified. It publishes only after its full crawl, and `/v1/audio` answers 503 until then. A transient failure on any audio listing page blocks publication until a clean scan.
 - The audio list is flat, sorted by title. Grouping by artist is not built.
 - The export status message from a download stays visible over the reader and player until dismissed.
 

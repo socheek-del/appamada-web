@@ -354,7 +354,7 @@ describe("catalog API audio", () => {
     }, { audio: true });
   });
 
-  it("serves MP3 content from /v1/audio with audio/mpeg, byte ranges, and 416 for unsatisfiable ranges", async () => {
+  it("serves MP3 content from /v1/audio with audio/mpeg and relays the origin's byte ranges", async () => {
     await withCatalogSite(async (site) => {
       const audio = new MemoryStore();
       await publish(site, audio, "audio");
@@ -385,16 +385,17 @@ describe("catalog API audio", () => {
         assert.equal(open.status, 206);
         assert.deepEqual(Buffer.from(await open.arrayBuffer()), mp3.subarray(100));
 
+        site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: mp3, contentType: "audio/mpeg", etag: '"talk-1"', status: 416 });
         const unsatisfiable = await fetch(running.origin + path, { headers: { Range: `bytes=${mp3.length}-` } });
-        assert.equal(unsatisfiable.status, 416);
-        assert.equal(unsatisfiable.headers.get("content-range"), `bytes */${mp3.length}`);
+        assert.equal(unsatisfiable.status, 410);
+        assert.equal(((await unsatisfiable.json()) as { error: string }).error, "source_unavailable");
       } finally {
         await running.close();
       }
     }, { audio: true });
   });
 
-  it("answers 503 when the origin ignores a range and 410 when the MP3 changed length", async () => {
+  it("relays a full 200 when the origin ignores a range and serves a changed MP3 as it now is", async () => {
     await withCatalogSite(async (site) => {
       const audio = new MemoryStore();
       await publish(site, audio, "audio");
@@ -402,14 +403,11 @@ describe("catalog API audio", () => {
       const path = `/v1/audio/${encodeURIComponent(talk.id)}/revisions/${talk.revision}/content`;
       const running = await serve(new MemoryStore(), site, audio);
       try {
-        site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: makeMp3(20), contentType: "audio/mpeg", etag: '"talk-1"', status: 200 });
+        const replacement = makeMp3(5);
+        site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: replacement, contentType: "audio/mpeg", etag: '"talk-1b"', status: 200 });
         const ignored = await fetch(running.origin + path, { headers: { Range: "bytes=0-9" } });
-        assert.equal(ignored.status, 503);
-
-        site.set("/MP3Library/Dhamma-Talk-1.mp3", { body: makeMp3(5), contentType: "audio/mpeg", etag: '"talk-1b"' });
-        const changed = await fetch(running.origin + path, { headers: { Range: "bytes=0-9" } });
-        assert.equal(changed.status, 410);
-        assert.equal(((await changed.json()) as { error: string }).error, "revision_changed_at_source");
+        assert.equal(ignored.status, 200);
+        assert.deepEqual(Buffer.from(await ignored.arrayBuffer()), replacement);
       } finally {
         await running.close();
       }

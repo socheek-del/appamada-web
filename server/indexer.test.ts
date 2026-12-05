@@ -114,7 +114,7 @@ describe("runIndex books and audio are separate indexes", () => {
     }, { audio: true });
   });
 
-  it("publishes MP3 files as their own index and leaves PDFs and unplayable files out", async () => {
+  it("publishes each MP3 link as its own audio record without requesting the file", async () => {
     await withCatalogSite(async (site) => {
       const store = new MemoryStore();
       const result = await indexOnce(store, audioSourceFor(site), { kind: "audio" });
@@ -124,17 +124,18 @@ describe("runIndex books and audio are separate indexes", () => {
       const talks = await store.readGeneration(1);
       assert.equal(talks.length, 2);
       assert.ok(talks.every((talk) => talk.kind === "audio"));
+      assert.equal(site.hits.some((hit) => hit.path.endsWith(".mp3")), false);
+      assert.equal(result.report.skippedByExtension.wma, 1);
+
       const talk = byUrlSuffix(talks, "/MP3Library/Dhamma-Talk-1.mp3");
       assert.equal(talk.title, "Dhamma Talk One");
       assert.equal(talk.author, "Ajahn Audio");
-
-      const unresolved = result.report.issues.filter((issue) => issue.kind === "unresolved");
-      assert.ok(unresolved.some((issue) => issue.url.endsWith("/MP3Library/mislabeled.mp3")));
-      assert.equal(talks.some((entry) => entry.canonicalUrl.endsWith("mislabeled.mp3")), false);
+      assert.equal(talk.byteLength, null);
+      assert.equal(talk.validators, null);
     }, { audio: true });
   });
 
-  it("revalidates unchanged MP3s with conditional requests and keeps their identities", async () => {
+  it("keeps MP3 identities across rescans without requesting the files", async () => {
     await withCatalogSite(async (site) => {
       const source = audioSourceFor(site);
       const store = new MemoryStore();
@@ -143,8 +144,7 @@ describe("runIndex books and audio are separate indexes", () => {
 
       site.hits.length = 0;
       const second = await indexOnce(store, source, { kind: "audio" });
-      const talkHit = site.hits.find((hit) => hit.path === "/MP3Library/Dhamma-Talk-1.mp3");
-      assert.equal(talkHit?.ifNoneMatch, '"talk-1"');
+      assert.equal(site.hits.some((hit) => hit.path.endsWith(".mp3")), false);
       assert.equal(second.report.books.unchanged, 2);
       assert.equal(byUrlSuffix(await store.readGeneration(2), "/MP3Library/Dhamma-Talk-1.mp3").id, before.id);
     }, { audio: true });

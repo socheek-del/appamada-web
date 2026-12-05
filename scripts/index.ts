@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { AUDIO_CATALOG, BOOKS_CATALOG } from "../server/catalogs";
 import { Fetcher, type Outcome } from "../server/fetcher";
-import type { BookKind, Validators } from "../server/model";
+import type { Validators } from "../server/model";
 import { runIndex } from "../server/indexer";
 import { FirestoreStore } from "../server/firestore-store";
 import { DHAMMA_SOURCE } from "../server/sources";
@@ -25,8 +25,8 @@ class LoggingFetcher extends Fetcher {
     return this.logged("page", url, () => super.page(url));
   }
 
-  override probe(url: URL, validators: Validators | null, fileKind: BookKind): Promise<Outcome> {
-    return this.logged("probe", url, () => super.probe(url, validators, fileKind));
+  override probe(url: URL, validators: Validators | null): Promise<Outcome> {
+    return this.logged("probe", url, () => super.probe(url, validators));
   }
 
   private async logged(kind: string, url: URL, run: () => Promise<Outcome>): Promise<Outcome> {

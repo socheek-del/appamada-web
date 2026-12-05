@@ -119,24 +119,12 @@ async function streamContent(
     return;
   }
 
-  const span = record.kind === "audio" ? parseByteRange(req.headers.range, record.byteLength) : null;
-  if (span === "unsatisfiable") {
-    res.writeHead(416, {
-      "Content-Range": `bytes */${record.byteLength}`,
-      ETag: etag,
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "private, max-age=86400",
-    });
-    res.end();
-    return;
-  }
-
   const controller = new AbortController();
   res.on("close", () => controller.abort());
   const opened = await fetcher.openFile(
     new URL(record.canonicalUrl),
     controller.signal,
-    span ? `bytes=${span.start}-${span.end}` : undefined,
+    record.kind === "audio" ? forwardedRange(req.headers.range) : undefined,
   );
   if (opened.kind === "gone") return sendJson(res, 410, { error: "withdrawn_at_source" });
   if (opened.kind === "failed") {
@@ -150,28 +138,21 @@ async function streamContent(
     await opened.response.body?.cancel();
     return sendJson(res, 503, { error: "source_length_unknown" }, { "Retry-After": "300" });
   }
-  if (span) {
-    const origin = parseContentRange(opened.response.headers.get("content-range"));
-    if (origin && origin.total !== record.byteLength) {
-      await opened.response.body?.cancel();
-      return sendJson(res, 410, { error: "revision_changed_at_source" });
-    }
-    const spanLength = span.end - span.start + 1;
-    const matches = origin !== null && origin.start === span.start && origin.end === span.end;
-    if (opened.response.status !== 206 || !matches || Number(declared) !== spanLength) {
-      await opened.response.body?.cancel();
-      return sendJson(res, 503, { error: "source_unavailable" }, { "Retry-After": "300" });
-    }
-  } else if (Number(declared) !== record.byteLength) {
+  if (record.byteLength !== null && Number(declared) !== record.byteLength) {
     await opened.response.body?.cancel();
     return sendJson(res, 410, { error: "revision_changed_at_source" });
   }
 
-  const length = span ? span.end - span.start + 1 : record.byteLength;
-  const partial = span ? { "Content-Range": `bytes ${span.start}-${span.end}/${record.byteLength}` } : {};
-  res.writeHead(span ? 206 : 200, {
+  const ranged = opened.response.status === 206;
+  const contentRange = opened.response.headers.get("content-range");
+  if (ranged && contentRange === null) {
+    await opened.response.body?.cancel();
+    return sendJson(res, 503, { error: "source_unavailable" }, { "Retry-After": "300" });
+  }
+  const partial = ranged && contentRange !== null ? { "Content-Range": contentRange } : {};
+  res.writeHead(ranged ? 206 : 200, {
     "Content-Type": mediaTypeFor(record.kind),
-    "Content-Length": String(length),
+    "Content-Length": declared,
     ...partial,
     "Content-Disposition": contentDisposition(record),
     ETag: etag,
@@ -230,24 +211,9 @@ function ifNoneMatchIncludes(header: string | undefined, etag: string): boolean 
   return header.split(",").some((value) => value.trim() === etag || value.trim() === "*");
 }
 
-type ByteSpan = { start: number; end: number };
-
-function parseByteRange(header: string | undefined, length: number): ByteSpan | "unsatisfiable" | null {
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? "");
-  if (!match || (match[1] === "" && match[2] === "")) return null;
-  if (match[1] === "") {
-    const suffix = Number(match[2]);
-    return suffix === 0 ? "unsatisfiable" : { start: Math.max(length - suffix, 0), end: length - 1 };
-  }
-  const start = Number(match[1]);
-  if (match[2] !== "" && Number(match[2]) < start) return null;
-  if (start >= length) return "unsatisfiable";
-  return { start, end: match[2] === "" ? length - 1 : Math.min(Number(match[2]), length - 1) };
-}
-
-function parseContentRange(header: string | null): { start: number; end: number; total: number } | null {
-  const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(header ?? "");
-  return match ? { start: Number(match[1]), end: Number(match[2]), total: Number(match[3]) } : null;
+function forwardedRange(header: string | undefined): string | undefined {
+  const value = header?.trim();
+  return value && /^bytes=(\d+-\d*|-\d+)$/.test(value) ? value : undefined;
 }
 
 function contentDisposition(record: BookRecord): string {

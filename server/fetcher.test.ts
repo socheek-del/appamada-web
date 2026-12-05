@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { BookKind, Validators } from "./model";
+import type { Validators } from "./model";
 import { DHAMMA_SOURCE } from "./sources";
 import { fetcherFor } from "./testing/catalog-fixture";
-import { makeMp3, makePdf } from "./testing/fixture-site";
+import { makePdf } from "./testing/fixture-site";
 
 const PDF_URL = new URL("https://dhammadownload.com/File/probe.pdf");
 
@@ -35,8 +35,8 @@ function slice(pdf: Buffer, range: string | null): Response {
   });
 }
 
-function probe(fetchImpl: FetchImpl, validators: Validators | null = null, fileKind: BookKind = "pdf") {
-  return fetcherFor(DHAMMA_SOURCE, { fetch: fetchImpl }).probe(PDF_URL, validators, fileKind);
+function probe(fetchImpl: FetchImpl, validators: Validators | null = null) {
+  return fetcherFor(DHAMMA_SOURCE, { fetch: fetchImpl }).probe(PDF_URL, validators);
 }
 
 describe("Fetcher.probe", () => {
@@ -94,39 +94,5 @@ describe("Fetcher.probe", () => {
     if (outcome.kind !== "probed") return;
     assert.equal(outcome.byteLength, pdf.length);
     assert.equal(calls.length, 4);
-  });
-});
-
-const MP3_URL = new URL("https://dhammadownload.com/MP3Library/probe.mp3");
-
-describe("Fetcher.probe for audio", () => {
-  it("validates an ID3-tagged MP3 from one head range", async () => {
-    const mp3 = makeMp3(20);
-    const { fetch, calls } = stub((call) => slice(mp3, call.range));
-    const outcome = await fetcherFor(DHAMMA_SOURCE, { fetch }).probe(MP3_URL, null, "audio");
-    assert.equal(outcome.kind, "probed");
-    if (outcome.kind !== "probed") return;
-    assert.equal(outcome.byteLength, mp3.length);
-    assert.match(outcome.fingerprint, /^[0-9a-f]{64}$/);
-    assert.deepEqual(
-      calls.map((call) => call.range),
-      ["bytes=0-1023"],
-    );
-  });
-
-  it("accepts an MPEG Layer III frame sync without an ID3 header", async () => {
-    const raw = Buffer.concat([Buffer.from([0x00, 0x01, 0x02, 0xff, 0xfb, 0x90, 0x00]), Buffer.alloc(2000)]);
-    const { fetch } = stub((call) => slice(raw, call.range));
-    const outcome = await fetcherFor(DHAMMA_SOURCE, { fetch }).probe(MP3_URL, null, "audio");
-    assert.equal(outcome.kind, "probed");
-  });
-
-  it("reports an HTML body at an MP3 URL as unsupported after one request", async () => {
-    const { fetch, calls } = stub(
-      () => new Response("<html>not audio</html>", { status: 206, headers: { "content-range": "bytes 0-20/21" } }),
-    );
-    const outcome = await fetcherFor(DHAMMA_SOURCE, { fetch }).probe(MP3_URL, null, "audio");
-    assert.equal(outcome.kind, "unsupported");
-    assert.equal(calls.length, 1);
   });
 });
