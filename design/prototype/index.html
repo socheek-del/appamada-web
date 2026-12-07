@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Appamāda · design prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Myanmar:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+/* ── Tokens ─────────────────────────────────────────────── */
+:root {
+  --font: "Inter", "Noto Sans Myanmar", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius-s: 8px; --radius-m: 12px; --radius-l: 18px;
+  --sidebar: 248px; --player-h: 76px; --tabbar-h: 64px;
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
+[data-theme="light"] {
+  --bg: #f5f6f8; --surface: #ffffff; --sunken: #eceef1; --hover: #f0f2f5;
+  --border: #e2e5e9; --text: #12161b; --muted: #5c6672; --faint: #8b949e;
+  --accent: #2d5b63; --accent-soft: #e3eef0; --on-accent: #ffffff;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 8px 24px rgba(16,24,40,.06);
+  --reader-bg: #e7e9ec;
+}
+[data-theme="dark"] {
+  --bg: #0e1114; --surface: #161a1f; --sunken: #1d2228; --hover: #1f252b;
+  --border: #272d34; --text: #e9ecef; --muted: #9aa4ae; --faint: #6b7580;
+  --accent: #86b8bd; --accent-soft: #1f3337; --on-accent: #0e1114;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  --reader-bg: #0a0c0e;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+:lang(my), .my { line-height: 1.75; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ── Shell ──────────────────────────────────────────────── */
+.app { display: grid; grid-template-columns: var(--sidebar) 1fr; min-height: 100vh; }
+.sidebar { position: sticky; top: 0; height: 100vh; padding: 20px 14px; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; gap: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+.mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+.mark svg { width: 18px; height: 18px; }
+.nav-label { font-size: 12px; color: var(--faint); font-weight: 500; padding: 16px 10px 6px; }
+.nav-item { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: var(--radius-s); color: var(--muted); font-weight: 500; width: 100%; text-align: left; }
+.nav-item:hover { background: var(--hover); color: var(--text); }
+.nav-item[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.nav-item .count { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.sidebar .spacer { flex: 1; }
+.lang-switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--sunken); border-radius: 10px; padding: 3px; }
+.lang-switch button { padding: 6px; border-radius: 7px; font-size: 13px; color: var(--muted); }
+.lang-switch button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+
+main { min-width: 0; padding-bottom: calc(var(--player-h) + 24px); }
+.page-head { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); padding: 22px 36px 14px; }
+.title-row { display: flex; align-items: baseline; gap: 12px; }
+h1 { font-size: 28px; letter-spacing: -.02em; margin: 0; font-weight: 700; }
+.subtle { color: var(--muted); font-size: 14px; }
+.toolbar { display: flex; gap: 10px; align-items: center; margin-top: 16px; }
+.search { flex: 1; max-width: 520px; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 0 12px; height: 40px; color: var(--faint); }
+.search input { flex: 1; border: 0; background: none; outline: none; font: inherit; color: var(--text); }
+.chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chip { height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: 13.5px; color: var(--muted); white-space: nowrap; font-weight: 500; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.seg { display: flex; background: var(--sunken); border-radius: 10px; padding: 3px; margin-left: auto; }
+.seg button { width: 34px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.content { padding: 8px 36px 24px; }
+.section-title { display: flex; align-items: baseline; justify-content: space-between; margin: 18px 0 12px; }
+.section-title h2 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
+.link { color: var(--accent); font-size: 13.5px; font-weight: 500; }
+
+/* ── Covers (generated, no artwork in the catalog) ─────── */
+.cover { position: relative; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; color: #fff; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; background: var(--c1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
+.cover::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 80% at 100% 0%, rgba(255,255,255,.16), transparent 60%), linear-gradient(160deg, transparent 40%, rgba(0,0,0,.28)); }
+.cover::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; background: rgba(0,0,0,.18); }
+.cover > * { position: relative; }
+.cover .ct { font-weight: 600; font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.cover .ca { font-size: 11.5px; opacity: .78; }
+.cover .glyph { font-size: 34px; font-weight: 600; opacity: .9; line-height: 1; }
+.cover.sm { width: 44px; padding: 6px; border-radius: 7px; justify-content: center; align-items: center; }
+.cover.sm .glyph { font-size: 17px; }
+.cover.sm::after { width: 3px; }
+
+/* ── Book grid ──────────────────────────────────────────── */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 26px 22px; }
+.card { text-align: left; display: flex; flex-direction: column; gap: 10px; border-radius: 12px; }
+.card .cover { transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.card:hover .cover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(16,24,40,.18); }
+.card .meta { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; }
+.card .t { font-weight: 600; font-size: 14px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .a { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 500; color: var(--accent); }
+.badge svg { width: 13px; height: 13px; }
+
+/* ── Rows (talks + mobile books) ───────────────────────── */
+.rows { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); overflow: hidden; }
+.row { display: grid; grid-template-columns: 44px minmax(0, 2.2fr) minmax(0, 1.2fr) 92px 64px 84px; align-items: center; gap: 16px; padding: 10px 16px; border-top: 1px solid var(--border); }
+.row:first-child { border-top: 0; }
+.row.head { font-size: 12px; color: var(--faint); font-weight: 500; padding-top: 12px; padding-bottom: 10px; }
+.row:not(.head):hover { background: var(--hover); }
+.row.playing { background: var(--accent-soft); }
+.row.playing .rt { color: var(--accent); }
+.play { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--sunken); color: var(--text); }
+.row:hover .play, .row.playing .play { background: var(--accent); color: var(--on-accent); }
+.play svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
+.rt { font-weight: 600; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { font-size: 12px; padding: 3px 8px; border-radius: 6px; background: var(--sunken); color: var(--muted); justify-self: start; }
+.icon-btn { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 9px; color: var(--muted); }
+.icon-btn:hover { background: var(--sunken); color: var(--text); }
+.actions { display: flex; justify-content: flex-end; gap: 2px; }
+.eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; margin-right: 6px; }
+.eq i { width: 3px; background: var(--accent); border-radius: 2px; animation: eq 1s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes eq { 0%,100% { height: 4px; } 50% { height: 12px; } }
+
+/* artist strip */
+.artists { display: grid; grid-auto-flow: column; grid-auto-columns: 150px; gap: 16px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.artist { text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.avatar { aspect-ratio: 1; border-radius: 50%; background: var(--c1); display: grid; place-items: center; color: #fff; font-size: 30px; font-weight: 600; position: relative; overflow: hidden; }
+.avatar::before { content: ""; position: absolute; inset: 0; background: radial-gradient(90% 70% at 30% 20%, rgba(255,255,255,.2), transparent 60%); }
+.artist .t { font-weight: 600; font-size: 13.5px; line-height: 1.35; }
+.artist .a { font-size: 12.5px; color: var(--muted); }
+
+/* ── Player bar ─────────────────────────────────────────── */
+.player { position: fixed; left: var(--sidebar); right: 0; bottom: 0; height: var(--player-h); z-index: 20; display: grid; grid-template-columns: minmax(0,1fr) minmax(320px, 1.4fr) minmax(0,1fr); align-items: center; gap: 24px; padding: 0 24px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(18px); border-top: 1px solid var(--border); }
+.np { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.np .rt { font-size: 14px; }
+.transport { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.controls { display: flex; justify-content: center; align-items: center; gap: 14px; }
+.big-play { width: 40px; height: 40px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+.big-play svg { fill: currentColor; stroke: none; width: 18px; height: 18px; }
+.skip { position: relative; color: var(--muted); display: grid; place-items: center; }
+.skip:hover { color: var(--text); }
+.skip span { position: absolute; font-size: 8px; font-weight: 700; top: 7px; }
+.scrub { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.scrub span:last-child { text-align: right; }
+.bar { height: 4px; border-radius: 4px; background: var(--sunken); position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 4px; background: var(--text); }
+.bar i::after { content: ""; position: absolute; right: -6px; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 3px var(--surface); }
+.extras { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.speed { font-size: 12.5px; font-weight: 600; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); color: var(--muted); }
+
+/* ── Detail sheet ───────────────────────────────────────── */
+.scrim { position: fixed; inset: 0; background: rgba(8,12,16,.38); z-index: 30; display: none; }
+.sheet { position: fixed; z-index: 31; top: 16px; right: 16px; bottom: 16px; width: 420px; background: var(--surface); border-radius: var(--radius-l); box-shadow: 0 24px 64px rgba(0,0,0,.24); display: none; flex-direction: column; overflow: hidden; }
+.show-detail .scrim, .show-detail .sheet.detail { display: flex; }
+.sheet-head { display: flex; justify-content: flex-end; padding: 12px; }
+.sheet-body { padding: 0 32px 32px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+.sheet .cover { width: 168px; align-self: center; box-shadow: 0 18px 40px rgba(16,24,40,.25); }
+.sheet h3 { font-size: 21px; line-height: 1.45; margin: 4px 0 0; text-align: center; letter-spacing: -.01em; }
+.sheet .by { text-align: center; color: var(--muted); margin-top: -10px; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn { height: 46px; border-radius: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn.primary { background: var(--accent); color: var(--on-accent); }
+.btn.secondary { background: var(--sunken); }
+.facts { border-top: 1px solid var(--border); }
+.fact { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.fact dt { color: var(--muted); } .fact dd { margin: 0; text-align: right; }
+.fact a { color: var(--accent); text-decoration: none; }
+
+/* ── Reader ─────────────────────────────────────────────── */
+.reader { position: fixed; inset: 0; z-index: 40; background: var(--reader-bg); display: none; flex-direction: column; }
+.show-reader .reader { display: flex; }
+.reader-bar { height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.reader-bar .rt { flex: 1; font-size: 15px; }
+.zoom { display: flex; align-items: center; gap: 2px; background: var(--sunken); border-radius: 10px; padding: 2px; }
+.zoom span { font-size: 12.5px; width: 48px; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+.zoom .icon-btn { width: 32px; height: 32px; }
+.pages { flex: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 32px 16px 110px; }
+.pdf-page { width: min(760px, 100%); aspect-ratio: 1 / 1.414; background: #fdfdfb; border-radius: 3px; box-shadow: 0 2px 6px rgba(0,0,0,.12), 0 18px 40px rgba(0,0,0,.12); padding: 9% 10%; color: #222; font-size: 14px; line-height: 2; }
+.pdf-page h4 { text-align: center; font-size: 20px; margin: 4% 0 6%; font-weight: 600; }
+.pdf-page p { margin: 0 0 1.2em; text-indent: 2em; }
+.pager { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 999px; padding: 6px; box-shadow: var(--shadow), 0 0 0 1px var(--border); }
+.pager .count { font-size: 13px; font-variant-numeric: tabular-nums; padding: 0 10px; color: var(--muted); }
+.pager .count b { color: var(--text); font-weight: 600; }
+
+/* ── Settings ───────────────────────────────────────────── */
+.settings { max-width: 640px; display: flex; flex-direction: column; gap: 24px; }
+.group h2 { font-size: 13px; color: var(--faint); font-weight: 500; margin: 0 0 8px 4px; }
+.group .rows .opt { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--border); }
+.group .rows .opt:first-child { border-top: 0; }
+.opt .grow { flex: 1; } .opt .grow small { display: block; color: var(--muted); font-size: 13px; }
+.radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); }
+.radio.on { border: 6px solid var(--accent); }
+.theme-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { border: 1px solid var(--border); background: var(--surface); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; font-weight: 500; text-align: left; }
+.tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mini { height: 72px; border-radius: 8px; display: grid; grid-template-columns: 26% 1fr; overflow: hidden; border: 1px solid rgba(0,0,0,.08); }
+.mini.l { background: #f5f6f8; } .mini.l b { background: #fff; }
+.mini.d { background: #0e1114; } .mini.d b { background: #161a1f; }
+.mini.s { background: linear-gradient(90deg, #f5f6f8 50%, #0e1114 50%); } .mini.s b { background: linear-gradient(90deg, #fff 50%, #161a1f 50%); }
+.storage { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.meter { height: 8px; border-radius: 8px; background: var(--sunken); overflow: hidden; } .meter i { display: block; height: 100%; width: 22%; background: var(--accent); }
+
+/* ── Saved ──────────────────────────────────────────────── */
+.empty { text-align: center; padding: 72px 20px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.empty .ring { width: 64px; height: 64px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.progress { height: 3px; border-radius: 3px; background: var(--sunken); overflow: hidden; } .progress i { display: block; height: 100%; background: var(--accent); }
+
+/* ── Mobile chrome (hidden on desktop) ──────────────────── */
+.tabbar, .mobile-only, .now-playing { display: none; }
+
+/* views */
+[data-view] { display: none; }
+body[data-current="books"] [data-view="books"],
+body[data-current="talks"] [data-view="talks"],
+body[data-current="saved"] [data-view="saved"],
+body[data-current="settings"] [data-view="settings"] { display: block; }
+
+/* ── Tablet ─────────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  :root { --sidebar: 76px; }
+  .brand span, .nav-item .label, .nav-item .count, .nav-label, .lang-switch { display: none; }
+  .brand { justify-content: center; padding: 4px 0 20px; }
+  .nav-item { justify-content: center; }
+  .row { grid-template-columns: 44px minmax(0, 2fr) minmax(0, 1.2fr) 64px 84px; }
+  .row .lang-col { display: none; }
+}
+
+/* ── Phone ──────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .app { display: block; }
+  .sidebar, .desktop-only { display: none !important; }
+  .mobile-only { display: revert; }
+  main { padding-bottom: calc(var(--tabbar-h) + 72px + env(safe-area-inset-bottom)); }
+  .page-head { padding: 14px 18px 10px; }
+  .page-head .top { display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 30px; }
+  .title-row .subtle { display: none; }
+  .toolbar { flex-direction: column; align-items: stretch; margin-top: 12px; gap: 10px; }
+  .search { max-width: none; background: var(--sunken); border-color: transparent; }
+  .seg { display: none; }
+  .content { padding: 4px 18px 24px; }
+  /* books become a list on phones */
+  [data-view="books"] .grid.recent { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 118px; overflow-x: auto; scrollbar-width: none; gap: 14px; }
+  [data-view="books"] .grid.recent .cover .ct { font-size: 12px; }
+  [data-view="books"] .grid.all { display: block; background: var(--surface); border-radius: var(--radius-l); border: 1px solid var(--border); overflow: hidden; }
+  [data-view="books"] .grid.all .card { width: 100%; flex-direction: row; align-items: center; gap: 14px; padding: 10px 14px; border-top: 1px solid var(--border); border-radius: 0; }
+  [data-view="books"] .grid.all .card:first-child { border-top: 0; }
+  [data-view="books"] .grid.all .card .cover { width: 48px; padding: 6px; border-radius: 7px; justify-content: center; align-items: center; }
+  [data-view="books"] .grid.all .card .cover .ct, [data-view="books"] .grid.all .card .cover .ca { display: none; }
+  [data-view="books"] .grid.all .card .cover .glyph { font-size: 18px; }
+  [data-view="books"] .grid.all .card .cover::after { width: 3px; }
+  [data-view="books"] .grid.all .card .meta { flex: 1; min-width: 0; }
+  [data-view="books"] .grid.all .card:hover .cover { transform: none; box-shadow: none; }
+  .row, .row.head { grid-template-columns: 40px minmax(0,1fr) 36px; gap: 12px; padding: 10px 12px; }
+  .row.head { display: none; }
+  .row .artist-col, .row .dur-col, .row .lang-col { display: none; }
+  .row .actions .icon-btn:not(.more) { display: none; }
+  .row .stack { display: flex; flex-direction: column; min-width: 0; }
+  .artists { grid-auto-columns: 104px; gap: 12px; }
+  .avatar { font-size: 24px; }
+
+  .player { left: 8px; right: 8px; bottom: calc(var(--tabbar-h) + 8px + env(safe-area-inset-bottom)); height: 60px; border-radius: 14px; border: 0; display: flex; gap: 12px; padding: 0 8px 0 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18), 0 0 0 1px var(--border); overflow: hidden; }
+  .player .np { flex: 1; } .player .cover.sm { width: 40px; }
+  .player .transport, .player .extras { display: none; }
+  .player .mini-ctl { display: flex; gap: 2px; }
+  .player .mini-bar { position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; background: var(--sunken); border-radius: 2px; }
+  .player .mini-bar i { display: block; width: 38%; height: 100%; background: var(--text); border-radius: 2px; }
+
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(18px); border-top: 1px solid var(--border); }
+  .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 500; color: var(--faint); }
+  .tabbar button[aria-current="page"] { color: var(--accent); }
+  .tabbar svg { width: 22px; height: 22px; }
+
+  .sheet { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 88vh; border-radius: 22px 22px 0 0; }
+  .sheet .grabber { width: 38px; height: 5px; border-radius: 5px; background: var(--border); margin: 8px auto 0; }
+  .sheet-head { padding: 4px 8px; }
+  .sheet-body { padding: 0 22px calc(26px + env(safe-area-inset-bottom)); }
+  .sheet .cover { width: 136px; }
+
+  .reader-bar { height: 54px; padding: 0 6px; }
+  .reader-bar .zoom, .reader-bar .dl-label { display: none; }
+  .pages { padding: 12px 8px 100px; gap: 12px; }
+  .pdf-page { font-size: 9px; padding: 8% 8%; }
+  .pdf-page h4 { font-size: 13px; }
+  .pager { bottom: calc(18px + env(safe-area-inset-bottom)); }
+
+  .show-now .now-playing { display: flex; }
+  .now-playing { position: fixed; inset: 0; z-index: 45; flex-direction: column; padding: 10px 26px calc(28px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, var(--np1) 0%, var(--bg) 62%), var(--bg); }
+  .np-top { display: flex; align-items: center; justify-content: space-between; }
+  .np-top .from { text-align: center; font-size: 12px; color: var(--muted); } .np-top .from b { display: block; color: var(--text); font-size: 13px; }
+  .np-art { margin: 28px auto 30px; width: min(78vw, 330px); aspect-ratio: 1; border-radius: 22px; background: var(--c1); position: relative; overflow: hidden; display: grid; place-items: center; color: #fff; box-shadow: 0 24px 60px rgba(0,0,0,.28); }
+  .np-art::before { content: ""; position: absolute; inset: 0; background: radial-gradient(100% 80% at 80% 0%, rgba(255,255,255,.22), transparent 60%); }
+  .np-art .glyph { font-size: 92px; font-weight: 600; position: relative; }
+  .np-meta { display: flex; align-items: flex-start; gap: 12px; }
+  .np-meta div { flex: 1; min-width: 0; } .np-meta h3 { margin: 0; font-size: 21px; line-height: 1.5; } .np-meta p { margin: 2px 0 0; color: var(--muted); }
+  .np-scrub { margin-top: 22px; } .np-scrub .bar { height: 5px; } .np-scrub .times { display: flex; justify-content: space-between; font-size: 12px; color: var(--faint); margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .np-controls { display: flex; align-items: center; justify-content: space-between; margin: 22px 6px 0; }
+  .np-controls .big-play { width: 72px; height: 72px; } .np-controls .big-play svg { width: 28px; height: 28px; }
+  .np-controls .skip svg { width: 32px; height: 32px; } .np-controls .skip span { top: 11px; font-size: 9.5px; }
+  .np-foot { display: flex; justify-content: space-between; margin-top: auto; padding: 0 4px; }
+}
+</style>
+</head>
+<body data-current="books">
+<svg style="display:none">
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2v.5A1.5 1.5 0 0 0 5.5 21H19"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="4" height="7" rx="1.5"/><rect x="17" y="14" width="4" height="7" rx="1.5"/></symbol>
+  <symbol id="i-saved" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.5" height="16" rx="1.2"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.2"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+  <symbol id="i-back15" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-fwd15" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-lotus" viewBox="0 0 24 24"><path d="M12 20c-4.5 0-8-2.5-9-6 3 0 5.5 1 7 3M12 20c4.5 0 8-2.5 9-6-3 0-5.5 1-7 3M12 20c-2.5-2-3.5-5-3.5-8S10 6 12 4c2 2 3.5 5 3.5 8s-1 6-3.5 8z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="sidebar" aria-label="Primary">
+    <div class="brand"><div class="mark"><svg><use href="#i-lotus"/></svg></div><span>Appamāda</span></div>
+    <button class="nav-item" data-go="books"><svg><use href="#i-book"/></svg><span class="label">Books</span><span class="count">2,439</span></button>
+    <button class="nav-item" data-go="talks"><svg><use href="#i-head"/></svg><span class="label">Talks</span><span class="count">29,050</span></button>
+    <div class="nav-label">On this device</div>
+    <button class="nav-item" data-go="saved"><svg><use href="#i-saved"/></svg><span class="label">Saved books</span><span class="count">6</span></button>
+    <div class="spacer"></div>
+    <button class="nav-item" data-go="settings"><svg><use href="#i-gear"/></svg><span class="label">Settings</span></button>
+    <div class="lang-switch" role="group" aria-label="Language"><button aria-pressed="true">English</button><button aria-pressed="false" class="my">မြန်မာ</button></div>
+  </aside>
+
+  <main>
+    <!-- BOOKS -->
+    <section data-view="books">
+      <header class="page-head">
+        <div class="top"><div class="title-row"><h1>Books</h1><span class="subtle">2,439 titles from dhammadownload.com</span></div>
+          <button class="icon-btn mobile-only" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button></div>
+        <div class="toolbar">
+          <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search titles or authors" /></label>
+          <div class="chips"><button class="chip" aria-pressed="true">All</button><button class="chip" aria-pressed="false">English</button><button class="chip my" aria-pressed="false">မြန်မာ</button></div>
+          <div class="seg" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="Grid"><svg><use href="#i-grid"/></svg></button><button aria-pressed="false" aria-label="List"><svg><use href="#i-list"/></svg></button></div>
+        </div>
+      </header>
+      <div class="content">
+        <div class="section-title"><h2>Continue reading</h2><button class="link" data-go="saved">Saved books</button></div>
+        <div class="grid recent" id="recent"></div>
+        <div class="section-title"><h2>All books</h2><span class="subtle">A–Z</span></div>
+        <div class="grid all" id="book-grid"></div>
+      </div>
+    </section>
+
+    <!-- TALKS -->
+    <section data-view="talks">
+      <header class="page-head">
+        <div class="top"><div class="title-row"><h1>Talks</h1><span class="subtle">29,050 dhamma talks · streamed from the source</span></div>
+          <button class="icon-btn mobile-only" data-go="settings" aria-label="Settings"><svg><use href="#i-gear"/></svg></button></div>
+        <div class="toolbar">
+          <label class="search"><svg><use href="#i-search"/></svg><input placeholder="Search talks or teachers" /></label>
+          <div class="chips"><button class="chip" aria-pressed="true">All</button><button class="chip" aria-pressed="false">English</button><button class="chip my" aria-pressed="false">မြန်မာ</button></div>
+        </div>
+      </header>
+      <div class="content">
+        <div class="section-title"><h2>Teachers</h2><button class="link">See all</button></div>
+        <div class="artists" id="artists"></div>
+        <div class="section-title"><h2>All talks</h2><span class="subtle">A–Z</span></div>
+        <div class="rows" id="talk-rows">
+          <div class="row head"><span></span><span>Title</span><span class="artist-col">Teacher</span><span class="lang-col">Language</span><span class="dur-col">Length</span><span></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAVED -->
+    <section data-view="saved">
+      <header class="page-head"><div class="title-row"><h1>Saved books</h1><span class="subtle">Readable offline on this device</span></div></header>
+      <div class="content">
+        <div class="rows" id="saved-rows"></div>
+        <div class="empty"><div class="ring"><svg><use href="#i-saved"/></svg></div><b style="color:var(--text)">Books you open are kept here</b><span>They stay readable without a connection until the device needs the space.</span></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section data-view="settings">
+      <header class="page-head"><div class="title-row"><h1>Settings</h1></div></header>
+      <div class="content">
+        <div class="settings">
+          <div class="group"><h2>Appearance</h2>
+            <div class="theme-tiles">
+              <button class="tile" aria-pressed="true" data-theme-set="system"><div class="mini s"><b></b></div>System</button>
+              <button class="tile" aria-pressed="false" data-theme-set="light"><div class="mini l"><b></b></div>Light</button>
+              <button class="tile" aria-pressed="false" data-theme-set="dark"><div class="mini d"><b></b></div>Dark</button>
+            </div>
+          </div>
+          <div class="group"><h2>Language</h2>
+            <div class="rows">
+              <div class="opt"><div class="grow">English</div><span class="radio on"></span></div>
+              <div class="opt"><div class="grow my">မြန်မာ</div><span class="radio"></span></div>
+            </div>
+          </div>
+          <div class="group"><h2>Storage</h2>
+            <div class="rows"><div class="storage"><div style="display:flex;justify-content:space-between"><span>Saved books</span><span class="subtle">6 books · 184 MB</span></div><div class="meter"><i></i></div><span class="subtle">Downloads you export are kept separately and are not affected by clearing this.</span></div></div>
+          </div>
+          <div class="group"><h2>About</h2>
+            <div class="rows"><div class="opt"><div class="grow">Source<small>Every book and talk links to dhammadownload.com</small></div><svg style="color:var(--faint)"><use href="#i-ext"/></svg></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Player bar (desktop) / mini player (phone) -->
+<div class="player" role="region" aria-label="Player">
+  <button class="np" data-open-now>
+    <div class="cover sm" style="--c1:#3f5a6b"><span class="glyph">S</span></div>
+    <div style="min-width:0;text-align:left"><div class="rt">Satipaṭṭhāna Sutta · Day 3</div><div class="rs">Sayadaw U Pandita</div></div>
+  </button>
+  <div class="transport">
+    <div class="controls">
+      <button class="skip" aria-label="Back 15 seconds"><svg><use href="#i-back15"/></svg><span>15</span></button>
+      <button class="big-play" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+      <button class="skip" aria-label="Forward 30 seconds"><svg><use href="#i-fwd15"/></svg><span>30</span></button>
+    </div>
+    <div class="scrub"><span>24:07</span><div class="bar"><i></i></div><span>-39:18</span></div>
+  </div>
+  <div class="extras"><button class="speed">1.0×</button><button class="icon-btn" aria-label="Download talk"><svg><use href="#i-dl"/></svg></button><button class="icon-btn" aria-label="Close player"><svg><use href="#i-x"/></svg></button></div>
+  <div class="mini-ctl mobile-only"><button class="icon-btn" aria-label="Pause"><svg style="fill:currentColor;stroke:none"><use href="#i-pause"/></svg></button><button class="icon-btn skip" aria-label="Forward 30 seconds"><svg><use href="#i-fwd15"/></svg><span style="top:13px">30</span></button></div>
+  <div class="mini-bar mobile-only"><i></i></div>
+</div>
+
+<nav class="tabbar" aria-label="Primary">
+  <button data-go="books"><svg><use href="#i-book"/></svg>Books</button>
+  <button data-go="talks"><svg><use href="#i-head"/></svg>Talks</button>
+  <button data-go="saved"><svg><use href="#i-saved"/></svg>Saved</button>
+  <button data-go="settings"><svg><use href="#i-gear"/></svg>Settings</button>
+</nav>
+
+<!-- Book detail -->
+<div class="scrim" data-close></div>
+<aside class="sheet detail" role="dialog" aria-label="Book details">
+  <div class="grabber mobile-only"></div>
+  <div class="sheet-head"><button class="icon-btn" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+  <div class="sheet-body" id="detail"></div>
+</aside>
+
+<!-- Reader -->
+<div class="reader" role="dialog" aria-label="Reader">
+  <div class="reader-bar">
+    <button class="icon-btn" data-close aria-label="Back"><svg><use href="#i-left"/></svg></button>
+    <div class="rt my">ဝိပဿနာ ရှုနည်းကျမ်း · ပထမတွဲ</div>
+    <div class="zoom"><button class="icon-btn" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button><span>100%</span><button class="icon-btn" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button></div>
+    <button class="btn secondary" style="height:36px;padding:0 12px;font-size:13.5px"><svg><use href="#i-dl"/></svg><span class="dl-label">Download</span></button>
+  </div>
+  <div class="pages">
+    <div class="pdf-page my"><h4>ဝိပဿနာ ရှုနည်းကျမ်း</h4><p>ဤကျမ်းကို ဝိပဿနာကမ္မဋ္ဌာန်း အားထုတ်လိုသော ယောဂီများ လွယ်ကူစွာ နားလည်နိုင်စေရန် ရည်ရွယ်၍ ရေးသားထားပါသည်။</p><p>သတိပဋ္ဌာန် လေးပါးတို့တွင် ကာယာနုပဿနာ သတိပဋ္ဌာန်ကို အစဦးစွာ ရှုမှတ်ရပေမည်။ ဝင်လေ ထွက်လေကို သတိပြု၍ ရှုမှတ်ခြင်းဖြင့် စိတ်တည်ငြိမ်မှုကို ရရှိနိုင်သည်။</p><p>ရှုမှတ်ရာတွင် ဖြစ်ပေါ်လာသော ရုပ်နာမ်တို့ကို ဖြစ်ပေါ်သည့်အတိုင်း သိမြင်ရန် အရေးကြီးပါသည်။</p></div>
+    <div class="pdf-page my"><p>ဒုတိယအခန်း။ ဝေဒနာနုပဿနာ သတိပဋ္ဌာန်ကို ရှုမှတ်ပုံ ဖြစ်သည်။ ချမ်းသာသော ဝေဒနာ၊ ဆင်းရဲသော ဝေဒနာ၊ ဥပေက္ခာ ဝေဒနာတို့ကို ဖြစ်ပေါ်သည့်အခိုက် သိအောင် ရှုမှတ်ရသည်။</p></div>
+  </div>
+  <div class="pager"><button class="icon-btn" aria-label="Previous page"><svg><use href="#i-left"/></svg></button><span class="count"><b>12</b> / 348</span><button class="icon-btn" aria-label="Next page"><svg><use href="#i-right"/></svg></button></div>
+</div>
+
+<!-- Now playing (phone) -->
+<div class="now-playing" style="--np1:#3f5a6b55" role="dialog" aria-label="Now playing">
+  <div class="np-top"><button class="icon-btn" data-close aria-label="Minimise"><svg><use href="#i-down"/></svg></button><div class="from">Playing from<b>Sayadaw U Pandita</b></div><button class="icon-btn" aria-label="More"><svg><use href="#i-more"/></svg></button></div>
+  <div class="np-art" style="--c1:#3f5a6b"><span class="glyph">S</span></div>
+  <div class="np-meta"><div><h3>Satipaṭṭhāna Sutta · Day 3</h3><p>Sayadaw U Pandita · English</p></div><button class="icon-btn" aria-label="Download talk"><svg><use href="#i-dl"/></svg></button></div>
+  <div class="np-scrub"><div class="bar"><i></i></div><div class="times"><span>24:07</span><span>-39:18</span></div></div>
+  <div class="np-controls">
+    <button class="speed">1.0×</button>
+    <button class="skip" aria-label="Back 15 seconds"><svg><use href="#i-back15"/></svg><span>15</span></button>
+    <button class="big-play" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+    <button class="skip" aria-label="Forward 30 seconds"><svg><use href="#i-fwd15"/></svg><span>30</span></button>
+    <button class="icon-btn" aria-label="Sleep timer" style="font-size:12px;font-weight:600;color:var(--muted)">30m</button>
+  </div>
+  <div class="np-foot"><span class="subtle">Streamed from dhammadownload.com</span></div>
+</div>
+
+<script>
+const palette = ["#3f5a6b", "#4b6358", "#5a5470", "#3d5f75", "#6a5566", "#4f6170", "#3f6466", "#56606e"];
+const hue = (s) => palette[[...s].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7) % palette.length];
+const glyph = (t) => [...t.replace(/^(The|A)\s/, "")][0];
+const books = [
+  ["ဝိပဿနာ ရှုနည်းကျမ်း · ပထမတွဲ", "မဟာစည်ဆရာတော်", "my", true],
+  ["In This Very Life", "Sayadaw U Pandita", "en", true],
+  ["Knowing and Seeing", "Pa-Auk Sayadaw", "en", true],
+  ["ပဋိစ္စသမုပ္ပါဒ် တရားတော်", "မိုးကုတ်ဆရာတော်", "my", false],
+  ["The Manuals of Dhamma", "Ledi Sayadaw", "en", false],
+  ["အဘိဓမ္မတ္ထသင်္ဂဟ ဘာသာဋီကာ", null, "my", false],
+  ["Mindfulness with Breathing", "Ajahn Buddhadāsa", "en", false],
+  ["Practical Insight Meditation", "Mahāsi Sayadaw", "en", false],
+  ["ဓမ္မစကြာ တရားတော်", "လယ်တီဆရာတော်", "my", false],
+  ["The Heart of Buddhist Meditation", "Nyanaponika Thera", "en", false],
+  ["သီလ သမာဓိ ပညာ", "ရွှေဥမင်ဆရာတော်", "my", false],
+  ["Wings to Awakening", "Ṭhānissaro Bhikkhu", "en", false],
+];
+const talks = [
+  ["Satipaṭṭhāna Sutta · Day 3", "Sayadaw U Pandita", "English", "63:25", true],
+  ["Noting Practice for Beginners", "Sayadaw U Tejaniya", "English", "48:10"],
+  ["ပဋ္ဌာန်း ပစ္စယုဒ္ဒေသ", "မိုးကုတ်ဆရာတော်", "မြန်မာ", "71:42"],
+  ["The Seven Stages of Purification", "Pa-Auk Sayadaw", "English", "55:03"],
+  ["ဝိပဿနာ အခြေခံ", "မဟာစည်ဆရာတော်", "မြန်မာ", "39:56"],
+  ["Loving-kindness Meditation", "Sayadaw U Jotika", "English", "42:18"],
+  ["အနတ္တလက္ခဏသုတ်", "ရွှေဥမင်ဆရာတော်", "မြန်မာ", "58:30"],
+  ["Mindfulness in Daily Life", "Sayadaw U Tejaniya", "English", "51:12"],
+];
+const teachers = [["Sayadaw U Pandita", 412], ["မိုးကုတ်ဆရာတော်", 1280], ["Pa-Auk Sayadaw", 336], ["Sayadaw U Tejaniya", 524], ["မဟာစည်ဆရာတော်", 902], ["Sayadaw U Jotika", 618], ["ရွှေဥမင်ဆရာတော်", 270], ["Ledi Sayadaw", 88]];
+const isMy = (s) => /[က-႟]/.test(s);
+const cls = (s) => (isMy(s) ? " my" : "");
+
+const cover = ([t, a]) => `<div class="cover" style="--c1:${hue(t)}"><span class="glyph${cls(t)}">${glyph(t)}</span><div><div class="ct${cls(t)}">${t}</div><div class="ca${cls(a ?? "")}">${a ?? ""}</div></div></div>`;
+const card = (b, i) => `<button class="card" data-book="${i}">${cover(b)}<div class="meta"><div class="t${cls(b[0])}">${b[0]}</div><div class="a${cls(b[1] ?? "")}">${b[1] ?? "Author unknown"}</div>${b[3] ? '<span class="badge"><svg><use href="#i-check"/></svg>Saved</span>' : ""}</div></button>`;
+document.getElementById("recent").innerHTML = books.slice(0, 3).map(card).join("") + books.slice(3, 6).map((b, i) => card(b, i + 3)).join("").replace(/class="card"/g, 'class="card desktop-only"');
+document.getElementById("book-grid").innerHTML = books.map(card).join("");
+document.getElementById("artists").innerHTML = teachers.map(([n, c]) => `<button class="artist"><div class="avatar${cls(n)}" style="--c1:${hue(n)}">${glyph(n.replace(/^Sayadaw\s(U\s)?/, ""))}</div><div class="t${cls(n)}">${n}</div><div class="a">${c.toLocaleString()} talks</div></button>`).join("");
+document.getElementById("talk-rows").innerHTML += talks.map(([t, a, l, d, p]) => `<div class="row${p ? " playing" : ""}"><button class="play" aria-label="Play ${t}"><svg><use href="#i-${p ? "pause" : "play"}"/></svg></button><div class="stack" style="min-width:0"><div class="rt${cls(t)}">${p ? '<span class="eq"><i></i><i></i><i></i></span>' : ""}${t}</div><div class="rs mobile-only${cls(a)}">${a} · ${d}</div></div><div class="rs artist-col${cls(a)}">${a}</div><span class="pill lang-col${cls(l)}">${l}</span><span class="rs dur-col">${d}</span><div class="actions"><button class="icon-btn" aria-label="Download ${t}"><svg><use href="#i-dl"/></svg></button><button class="icon-btn more" aria-label="More"><svg><use href="#i-more"/></svg></button></div></div>`).join("");
+document.getElementById("saved-rows").innerHTML = books.filter((b) => b[3]).map((b, i) => `<div class="row" style="grid-template-columns:44px minmax(0,1fr) 140px 84px"><div class="cover sm" style="--c1:${hue(b[0])}"><span class="glyph${cls(b[0])}">${glyph(b[0])}</span></div><div class="stack" style="min-width:0"><div class="rt${cls(b[0])}">${b[0]}</div><div class="rs${cls(b[1])}">${b[1]} · ${[38, 12, 64][i]} MB</div></div><div class="desktop-only"><div class="rs" style="margin-bottom:6px">Page ${[12, 140, 3][i]} of ${[348, 212, 410][i]}</div><div class="progress"><i style="width:${[3, 66, 1][i]}%"></i></div></div><div class="actions"><button class="icon-btn" aria-label="Download"><svg><use href="#i-dl"/></svg></button><button class="icon-btn more" aria-label="More"><svg><use href="#i-more"/></svg></button></div></div>`).join("");
+
+const detail = (i) => {
+  const [t, a, l, saved] = books[i];
+  document.getElementById("detail").innerHTML = `${cover(books[i])}<h3 class="${cls(t)}">${t}</h3><div class="by${cls(a ?? "")}">${a ?? "Author unknown"}</div><div class="btns"><button class="btn primary" data-read><svg><use href="#i-book"/></svg>Read</button><button class="btn secondary"><svg><use href="#i-dl"/></svg>Download</button></div><dl class="facts"><div class="fact"><dt>Language</dt><dd class="${l === "my" ? "my" : ""}">${l === "my" ? "မြန်မာ" : "English"}</dd></div><div class="fact"><dt>Format</dt><dd>PDF · 38 MB</dd></div><div class="fact"><dt>On this device</dt><dd>${saved ? "Saved · page 12" : "Not saved"}</dd></div><div class="fact"><dt>Source</dt><dd><a href="#">dhammadownload.com ↗</a></dd></div></dl>`;
+};
+
+function setState(s) {
+  const [view, overlay] = s.split("/");
+  if (view) document.body.dataset.current = view;
+  document.body.classList.remove("show-detail", "show-reader", "show-now");
+  if (overlay === "detail") { detail(0); document.body.classList.add("show-detail"); }
+  if (overlay === "reader") document.body.classList.add("show-reader");
+  if (overlay === "now") document.body.classList.add("show-now");
+  document.querySelectorAll("[data-go]").forEach((b) => b.setAttribute("aria-current", b.dataset.go === document.body.dataset.current ? "page" : "false"));
+}
+const params = new URLSearchParams(location.search);
+if (params.get("theme")) document.documentElement.dataset.theme = params.get("theme");
+setState(location.hash.slice(1) || "books");
+addEventListener("hashchange", () => setState(location.hash.slice(1)));
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]"); if (go) location.hash = go.dataset.go;
+  const b = e.target.closest("[data-book]"); if (b) { detail(+b.dataset.book); document.body.classList.add("show-detail"); }
+  if (e.target.closest("[data-read]")) { document.body.classList.remove("show-detail"); document.body.classList.add("show-reader"); }
+  if (e.target.closest("[data-close]")) document.body.classList.remove("show-detail", "show-reader", "show-now");
+  if (e.target.closest("[data-open-now]") && innerWidth <= 720) document.body.classList.add("show-now");
+  const th = e.target.closest("[data-theme-set]"); if (th) { document.documentElement.dataset.theme = th.dataset.themeSet === "dark" ? "dark" : "light"; document.querySelectorAll("[data-theme-set]").forEach((x) => x.setAttribute("aria-pressed", x === th)); }
+});
+</script>
+</body>
+</html>
